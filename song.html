@@ -367,6 +367,7 @@
 <div class="space-y-1 col-span-2"><button onclick="toggleBassSub()" id="bassSubBtn" class="w-full bg-mvCyan/25 border border-mvCyan text-mvCyan text-[11px] py-2 rounded-lg font-bold transition active:scale-95">ベース超重低音：ON（固定）</button></div>
 <div class="space-y-1 col-span-2"><div class="flex justify-between text-gray-400"><span>ベース音色</span><span class="text-mvCyan font-bold">ボタンで切替できます</span></div></div>
 <div class="space-y-1 col-span-2"><button onclick="toggleBassCut()" id="bassCutBtn" class="w-full bg-gray-900 border border-gray-700 text-gray-300 text-[11px] py-2 rounded-lg font-bold transition active:scale-95">ベースカット（短く切る）：OFF</button></div>
+<div class="space-y-1 col-span-2"><button onclick="toggleAllCut()" id="allCutBtn" class="w-full bg-gray-900 border border-gray-700 text-gray-300 text-[11px] py-2 rounded-lg font-bold transition active:scale-95">✂️ 全楽器カット（短く切る）：OFF</button></div>
 <div class="space-y-1 col-span-2"><button onclick="toggleBassMoog()" id="bassMoogBtn" class="w-full bg-gray-900 border border-gray-700 text-gray-300 text-[11px] py-2 rounded-lg font-bold transition active:scale-95">ベース音：重低音（通常）</button></div>
 
 <div class="space-y-0"><div class="flex justify-between text-gray-400"><span>アコギ</span><strong id="vol-acoustic" class="text-white">2.5</strong></div><input type="range" min="0" max="3" step="0.1" value="2.5" oninput="changeTrackVolume('acoustic', this.value)" class="w-full accent-mvGreen"></div>
@@ -863,7 +864,7 @@ function toggleBassMoog() {
 /* 💾 ベース設定の記憶（音色・超重低音・カットを次回も覚える） */
 const BASS_SAVE_KEY = 'BANDLAND_BASS_V1';
 function saveBassSettings() {
-    try { localStorage.setItem(BASS_SAVE_KEY, JSON.stringify({ tone: bassTone, sub: bassSubOn, cut: (typeof bassCutOn !== 'undefined') ? bassCutOn : false })); } catch (e) {}
+    try { localStorage.setItem(BASS_SAVE_KEY, JSON.stringify({ tone: bassTone, sub: bassSubOn, cut: (typeof bassCutOn !== 'undefined') ? bassCutOn : false, allcut: (typeof allCutOn !== 'undefined') ? allCutOn : false })); } catch (e) {}
 }
 function loadBassSettings() {
     try {
@@ -873,6 +874,11 @@ function loadBassSettings() {
         bassSubOn = true; // 超重低音はONで固定
         const sb = document.getElementById('bassSubBtn');
         if (sb) { sb.innerText = 'ベース超重低音：ON（固定）'; sb.className = bassSubOn ? "w-full bg-mvCyan/25 border border-mvCyan text-mvCyan text-[11px] py-2 rounded-lg font-bold transition active:scale-95" : "w-full bg-gray-900 border border-gray-700 text-gray-300 text-[11px] py-2 rounded-lg font-bold transition active:scale-95"; }
+        if (typeof allCutOn !== 'undefined') {
+            allCutOn = !!s.allcut;
+            const ab = document.getElementById('allCutBtn');
+            if (ab) { ab.innerText = allCutOn ? '✂️ 全楽器カット（短く切る）：ON' : '✂️ 全楽器カット（短く切る）：OFF'; ab.className = allCutOn ? "w-full bg-mvCyan/25 border border-mvCyan text-mvCyan text-[11px] py-2 rounded-lg font-bold transition active:scale-95" : "w-full bg-gray-900 border border-gray-700 text-gray-300 text-[11px] py-2 rounded-lg font-bold transition active:scale-95"; }
+        }
         if (typeof bassCutOn !== 'undefined') {
             bassCutOn = !!s.cut;
             const cb = document.getElementById('bassCutBtn');
@@ -1680,6 +1686,18 @@ function setGenre(g, withTempo) {
     if (withTempo && GENRE_CONF[g] && GENRE_CONF[g].bpm) setBpm(GENRE_CONF[g].bpm);
 }
 
+/* ✂️ 全楽器カット ON/OFF：全ての音源を短く切る */
+let allCutOn = false;
+function toggleAllCut() {
+    allCutOn = !allCutOn;
+    saveBassSettings();
+    const btn = document.getElementById('allCutBtn');
+    btn.innerText = allCutOn ? '✂️ 全楽器カット（短く切る）：ON' : '✂️ 全楽器カット（短く切る）：OFF';
+    btn.className = allCutOn
+        ? "w-full bg-mvCyan/25 border border-mvCyan text-mvCyan text-[11px] py-2 rounded-lg font-bold transition active:scale-95"
+        : "w-full bg-gray-900 border border-gray-700 text-gray-300 text-[11px] py-2 rounded-lg font-bold transition active:scale-95";
+}
+
 /* ✂️ ベースカット ON/OFF：音を短く切ってチョッパー感を出す */
 let bassCutOn = false;
 function toggleBassCut() {
@@ -2403,7 +2421,7 @@ return audioCtx;
             const g = audioCtx.createGain();
             const peak = Math.max(velocity * (kind === 'violin' ? 0.85 : 1.0), 0.0011);
             const natDur = bestBuf.duration / src.playbackRate.value;
-            const playDur = Math.min(natDur, Math.max(duration * 1.15, 0.35));
+            const playDur = Math.min(natDur, Math.max(duration * 1.15, (typeof allCutOn !== 'undefined' && allCutOn) ? 0.1 : 0.35));
             g.gain.setValueAtTime(peak, now);
             g.gain.setValueAtTime(peak, now + Math.max(0.01, playDur - 0.12));
             g.gain.linearRampToValueAtTime(0.0001, now + playDur);
@@ -2443,6 +2461,7 @@ return audioCtx;
         function playSingleFreq(trackType, freq, duration, velocity, toneOverride, startDelay) {
             const now = audioCtx.currentTime + (startDelay || 0);
             const targetOutputNode = trackGains[trackType] || masterGain;
+            if (typeof allCutOn !== 'undefined' && allCutOn) duration = Math.min(duration, 0.12);
 
             if (trackType === 'harmonica') {
                 // ハーモニカ（複音）合わせ直し（2026-11-21）：基音中心の柔らかいリード。2枚のリードのうなりでゆらぐ
@@ -2627,7 +2646,7 @@ return audioCtx;
             if (trackType === 'bass') {
                 try { ensureBassRoom(targetOutputNode); } catch (e) {}
                 const bt = toneOverride || bassTone;
-                if (bassCutOn) duration = Math.min(duration, 0.12);
+                if (bassCutOn) duration = Math.min(duration, 0.10);
                 if (bt === 'deep') {
                     // ドードー重低音：腹に響く太い低音。リミッターが守るので割れない
                     const dDur = duration * 1.35;
