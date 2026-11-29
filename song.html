@@ -234,10 +234,6 @@
 <i class="fa-solid fa-repeat"></i>
 <span>共通土台を作る（今のジャンルのループ）</span>
 </button>
-<button onclick="loadPopping20Base()" class="w-full bg-gradient-to-r from-mvPink to-mvAccent text-white text-xs py-2 rounded-lg font-black shadow-lg hover:brightness-110 active:scale-95 transition flex items-center justify-center space-x-1.5">
-<i class="fa-solid fa-person-running"></i>
-<span>Popping Dance 20パーツ土台を作る</span>
-</button>
 <p class="text-[9px] text-gray-500">ベース・ドラム・タンバリンだけを作ります。メロディのトラックはそのまま残るので、上に手でメロディを作れます。</p>
 </div>
 
@@ -484,7 +480,7 @@
 <i class="fa-solid fa-magnifying-glass"></i>
 <span>コード検索・生成窓:</span>
 </span>
-<input id="chordSearchInput" type="text" placeholder="コード名で検索（例: F、M7、sus）" oninput="renderChordSearch()" class="w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-2 text-xs text-white placeholder-gray-500">
+<input id="chordSearchInput" type="text" placeholder="コード名で検索、または要望（例: ロックバンド風）" oninput="renderChordSearch()" class="w-full bg-gray-950 border border-gray-800 rounded-xl px-3 py-2 text-xs text-white placeholder-gray-500">
 <div id="chordSearchResults" class="grid grid-cols-6 gap-1 bg-gray-950 p-2 rounded-xl border border-gray-800"></div>
 <div id="chordSearchInfo" class="text-[10px] text-gray-300 px-1">コードを押すと音が鳴ります（記録モードではそのまま記録）。</div>
 <div class="flex space-x-1.5">
@@ -492,7 +488,25 @@
 <button onclick="applyChordProg()" class="flex-1 bg-gray-900 border border-mvAccent text-mvAccent text-[11px] font-bold py-2 rounded-xl transition active:scale-95">この進行を全小節に入れる</button>
 </div>
 <div id="chordProgDisplay" class="text-[11px] text-mvYellow font-bold px-1"></div>
+<button onclick="aiComposeFromChords()" class="w-full bg-gradient-to-r from-mvPink to-mvAccent text-white text-[11px] font-bold py-2 rounded-xl transition active:scale-95">🎼 この進行でAI作曲（全楽器）</button>
+<button onclick="aiComposeFromWish()" class="w-full bg-gray-900 border border-mvPink text-mvPink text-[11px] font-bold py-2 rounded-xl transition active:scale-95">🎼 要望からAI作曲（検索窓の言葉で）</button>
 </div>
+<!-- 🎸 自由コード（手動記憶・再生） -->
+<div class="space-y-1 pt-1">
+<span class="text-[10px] text-mvAccent font-bold flex items-center space-x-1">
+<i class="fa-solid fa-guitar"></i>
+<span>自由コード50（押した順に記憶・最大50）:</span>
+</span>
+<div id="freeChordPad" class="grid grid-cols-6 gap-1 bg-gray-950 p-2 rounded-xl border border-gray-800"></div>
+<div id="freeChordSeq" class="text-[11px] text-mvYellow font-bold px-1">進行: （まだありません）</div>
+<div class="flex space-x-1.5">
+<button onclick="playFreeChordSeq()" class="flex-1 bg-mvPink text-white text-[11px] font-bold py-2 rounded-xl transition active:scale-95">▶ 進行を再生</button>
+<button onclick="stopFreeChordSeq()" class="bg-gray-900 border border-gray-700 text-gray-200 text-[11px] font-bold px-3 py-2 rounded-xl transition active:scale-95">⏹ 停止</button>
+<button onclick="clearFreeChordSeq()" class="bg-gray-900 border border-gray-700 text-red-400 text-[11px] font-bold px-3 py-2 rounded-xl transition active:scale-95">🗑 消す</button>
+</div>
+<button onclick="applyFreeChordSeq()" class="w-full bg-gray-900 border border-mvAccent text-mvAccent text-[11px] font-bold py-2 rounded-xl transition active:scale-95">この進行を全小節に入れる</button>
+</div>
+
 
 </div>
 
@@ -942,10 +956,10 @@ function loadCommonBase() {
 }
 
 function loadPopping20Base() {
-    if (!confirm("Popping Dance 20パーツ土台を作ります。\nドラム・ベース・エレキ・ピアノ・シンセ・タンバリンは置き換わります。よろしいですか？")) return;
+    if (!confirm("Popping Dance 20パーツ土台を作ります。\nドラム・エレキ・ピアノ・シンセ・タンバリンは置き換わります（ベースは入りません）。よろしいですか？")) return;
     const conf = GENRE_CONF['popping'];
     const steps = currentStepsPerBar;
-    const plan = [ ['drums', 0, true], ['tambourine', 5, true], ['bass', 7, false], ['electric', 12, false], ['piano', 10, false], ['synth', 8, false] ];
+    const plan = [ ['drums', 0, true], ['tambourine', 5, true], ['electric', 12, false], ['piano', 10, false], ['synth', 8, false] ];
     plan.forEach(function(item) {
         const track = item[0], n = item[1], isDrum = item[2];
         if (!tracksData[track]) return;
@@ -1173,7 +1187,45 @@ const chordDefinitions = {
 'E7': ['E3', 'G#3', 'B3', 'D4'],
 'FM7': ['F3', 'A3', 'C4', 'E4'],
 'Am7': ['A3', 'C4', 'E4', 'G4'],
-'Gsus4': ['G3', 'C4', 'D4']
+'Gsus4': ['G3', 'C4', 'D4'],
+'A': ['A3', 'C#4', 'E4'],
+'B': ['B3', 'D#4', 'F#4'],
+'D': ['D3', 'F#3', 'A3'],
+'E': ['E3', 'G#3', 'B3'],
+'Bm': ['B3', 'D4', 'F#4'],
+'F#m': ['F#3', 'A3', 'C#4'],
+'C#m': ['C#4', 'E4', 'G#4'],
+'A7': ['A3', 'C#4', 'E4', 'G4'],
+'B7': ['B3', 'D#4', 'F#4', 'A4'],
+'C7': ['C3', 'E3', 'G3', 'A#3'],
+'D7': ['D3', 'F#3', 'A3', 'C4'],
+'F7': ['F3', 'A3', 'C4', 'D#4'],
+'G7': ['G3', 'B3', 'D4', 'F4'],
+'CM7': ['C3', 'E3', 'G3', 'B3'],
+'DM7': ['D3', 'F#3', 'A3', 'C#4'],
+'EM7': ['E3', 'G#3', 'B3', 'D#4'],
+'GM7': ['G3', 'B3', 'D4', 'F#4'],
+'AM7': ['A3', 'C#4', 'E4', 'G#4'],
+'Bm7': ['B3', 'D4', 'F#4', 'A4'],
+'F#m7': ['F#3', 'A3', 'C#4', 'E4'],
+'C#m7': ['C#4', 'E4', 'G#4', 'B4'],
+'Asus4': ['A3', 'D4', 'E4'],
+'Dsus4': ['D3', 'G3', 'A3'],
+'Esus4': ['E3', 'A3', 'B3'],
+'Csus4': ['C3', 'F3', 'G3'],
+'Fsus4': ['F3', 'A#3', 'C4'],
+'C6': ['C3', 'E3', 'G3', 'A3'],
+'G6': ['G3', 'B3', 'D4', 'E4'],
+'F6': ['F3', 'A3', 'C4', 'D4'],
+'A6': ['A3', 'C#4', 'E4', 'F#4'],
+'Cadd9': ['C3', 'E3', 'G3', 'D4'],
+'Gadd9': ['G3', 'B3', 'D4', 'A4'],
+'Fadd9': ['F3', 'A3', 'C4', 'G4'],
+'Dadd9': ['D3', 'F#3', 'A3', 'E4'],
+'Adim': ['A3', 'C4', 'D#4'],
+'Edim': ['E3', 'G3', 'A#3'],
+'Caug': ['C3', 'E3', 'G#3'],
+'Gaug': ['G3', 'B3', 'D#4']
 };
 
 const drum4Parts = [
@@ -3237,7 +3289,6 @@ return audioCtx;
             const q = (inp.value || '').trim().toLowerCase();
             box.innerHTML = '';
             Object.keys(chordDefinitions).forEach(function(name) {
-                if (['Am', 'Em', 'Dm', 'Dm7', 'Em7', 'Am7'].indexOf(name) >= 0) return;
                 if (q && name.toLowerCase().indexOf(q) < 0) return;
                 const b = document.createElement('button');
                 b.className = 'key-btn bg-gray-900 border-gray-800 hover:border-mvAccent border text-white py-2 rounded-lg text-[10px] font-bold';
@@ -3265,6 +3316,62 @@ return audioCtx;
             const disp = document.getElementById('chordProgDisplay');
             if (disp) disp.textContent = '生成した進行: ' + generatedProg.join(' → ');
         }
+
+        function aiComposeFromChords() {
+            let prog = generatedProg.length ? generatedProg.slice() : (freeChordSeq.length ? freeChordSeq.slice() : null);
+            if (!prog) { genBrightProg(); prog = generatedProg.slice(); }
+            if (!confirm('進行（' + prog.join(' → ') + '）でAI作曲します。\nドラム・ベース・エレキ・ピアノは置き換わります。よろしいですか？')) return;
+            const steps = currentStepsPerBar;
+            const drumPat = ['KICK', 'HH', 'KICK', 'HH', 'HH', 'SNARE', 'HH', 'SNARE'];
+            const rhythms = [[0, 4, 8, 12], [0, 2, 4, 6, 8, 10, 12, 14], [0, 4, 9, 12], [0, 2, 8, 10, 16]];
+            const pick = [0, 1, 2, 1];
+            for (let b = 0; b < totalBars; b++) {
+                const chord = prog[b % prog.length];
+                const tones = chordDefinitions[chord] || ['C4', 'E4', 'G4'];
+                const nextChord = prog[(b + 1) % prog.length];
+                const nextRoot = (chordDefinitions[nextChord] || ['C3'])[0];
+                let d = new Array(steps).fill(null);
+                for (let s = 0; s < steps; s += 2) d[s] = { note: drumPat[((s / 2) + b) % drumPat.length], duration: 0.15, velocity: 0.9 };
+                tracksData['drums'][b] = d;
+                tracksData['bass'][b] = buildBassBar(tones[0], nextRoot, true, b);
+                let e = new Array(steps).fill(null);
+                [0, 4, 8, 12].forEach(function(s) { if (s < steps) e[s] = { note: chord, duration: currentNoteDuration, velocity: 0.9 }; });
+                tracksData['electric'][b] = e;
+                let p = new Array(steps).fill(null);
+                const rhythm = rhythms[b % rhythms.length];
+                const high = tones.map(function(t) { return t.replace(/3$/, '4'); });
+                rhythm.forEach(function(s, i) {
+                    if (s >= steps) return;
+                    p[s] = { note: high[pick[(i + b) % pick.length] % high.length], duration: currentNoteDuration, velocity: (s % 8 === 0) ? 1.0 : 0.85 };
+                });
+                tracksData['piano'][b] = p;
+            }
+            renderStepGrid();
+            alert('🎼 AI作曲しました！（' + prog.join(' → ') + '）');
+        }
+
+        function aiComposeFromWish() {
+            const inp = document.getElementById('chordSearchInput');
+            const t = (inp && inp.value || '').trim();
+            const W = [
+                [/ロック|rock/i, ['E', 'A', 'B7', 'A'], 150, 'ロックバンド風'],
+                [/ポッピング|popping|ダンス|dance/i, ['Am', 'Am', 'F', 'G'], 116, 'Popping Dance'],
+                [/ブルース|blues/i, ['E', 'E', 'A', 'B7'], 100, 'ブルース'],
+                [/ジャズ|jazz/i, ['CM7', 'Am7', 'Dm7', 'G7'], 96, 'ジャズ'],
+                [/クリスマス|christmas/i, ['C', 'F', 'G', 'F'], 84, 'クリスマス'],
+                [/バラード|ゆっくり|しっとり/, ['C', 'Am', 'F', 'G'], 84, 'バラード'],
+                [/爽やか|さわやか/, ['C', 'G', 'FM7', 'G'], 104, '爽やか'],
+                [/明るい|元気|楽しい/, ['C', 'G', 'F', 'G'], 150, '明るく元気']
+            ];
+            let hit = null;
+            for (let i = 0; i < W.length; i++) { if (W[i][0].test(t)) { hit = W[i]; break; } }
+            if (!hit) { alert('要望の言葉が分かりませんでした。例: ロックバンド風、明るい、爽やか、ダンス、バラード'); return; }
+            generatedProg = hit[1].slice();
+            const disp = document.getElementById('chordProgDisplay');
+            if (disp) disp.textContent = '要望「' + hit[3] + '」の進行: ' + generatedProg.join(' → ');
+            if (typeof setBpm === 'function') setBpm(hit[2]);
+            aiComposeFromChords();
+        }
         function applyChordProg() {
             if (!generatedProg.length) genBrightProg();
             let target = activeTrack;
@@ -3276,6 +3383,67 @@ return audioCtx;
             alert('🎹 進行（' + generatedProg.join(' → ') + '）を「' + target + '」の全小節の頭に入れました。');
         }
         renderChordSearch();
+
+        let freeChordSeq = [];
+        let freeChordTimer = null;
+        let freeChordIdx = 0;
+        function renderFreeChordPad() {
+            const box = document.getElementById('freeChordPad');
+            if (!box) return;
+            box.innerHTML = '';
+            Object.keys(chordDefinitions).forEach(function(name) {
+                const b = document.createElement('button');
+                b.className = 'key-btn bg-gray-900 border-gray-800 hover:border-mvAccent border text-white py-2 rounded-lg text-[10px] font-bold';
+                b.textContent = name;
+                b.onclick = function() { pushFreeChord(name); };
+                box.appendChild(b);
+            });
+        }
+        function renderFreeChordSeq() {
+            const el = document.getElementById('freeChordSeq');
+            if (el) el.textContent = '進行: ' + (freeChordSeq.length ? freeChordSeq.join(' → ') : '（まだありません）');
+        }
+        function pushFreeChord(name) {
+            playChord(name);
+            if (freeChordSeq.length >= 50) { alert('最大50コードまでです'); return; }
+            freeChordSeq.push(name);
+            renderFreeChordSeq();
+        }
+        function clearFreeChordSeq() {
+            stopFreeChordSeq();
+            freeChordSeq = [];
+            renderFreeChordSeq();
+        }
+        function playFreeChordSeq() {
+            if (!freeChordSeq.length) { alert('先にコードを押して進行を作ってください'); return; }
+            stopFreeChordSeq();
+            freeChordIdx = 0;
+            const barMs = (60 / currentBpm) * 4 * 1000;
+            const tick = function() {
+                const name = freeChordSeq[freeChordIdx % freeChordSeq.length];
+                playSoundWithExpression('piano', { note: name, duration: currentNoteDuration, velocity: 0.9, style: currentChordStyle });
+                const el = document.getElementById('freeChordSeq');
+                if (el) el.textContent = '▶ 再生中: ' + freeChordSeq.map(function(c, i) { return (i === (freeChordIdx % freeChordSeq.length)) ? '【' + c + '】' : c; }).join(' → ');
+                freeChordIdx++;
+            };
+            tick();
+            freeChordTimer = setInterval(tick, barMs);
+        }
+        function stopFreeChordSeq() {
+            if (freeChordTimer) { clearInterval(freeChordTimer); freeChordTimer = null; }
+            renderFreeChordSeq();
+        }
+        function applyFreeChordSeq() {
+            if (!freeChordSeq.length) { alert('先にコードを押して進行を作ってください'); return; }
+            let target = activeTrack;
+            if (target === 'drums' || target === 'tambourine' || target === 'fx' || target === 'sleighbell') target = 'piano';
+            for (let b = 0; b < totalBars; b++) {
+                tracksData[target][b][0] = { note: freeChordSeq[b % freeChordSeq.length], duration: currentNoteDuration, velocity: currentParams.velocity, style: currentChordStyle };
+            }
+            renderStepGrid();
+            alert('🎸 自由コード進行を「' + target + '」の全小節の頭に入れました。');
+        }
+        renderFreeChordPad();
         function advanceRecordPointer() {
             if (isRecordMode) {
                 currentStepPointer++;
