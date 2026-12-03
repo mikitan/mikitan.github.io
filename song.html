@@ -334,6 +334,7 @@
 <div class="space-y-1 col-span-2"><div class="flex justify-between text-gray-400"><span>ベース音色</span><span class="text-mvCyan font-bold">ボタンで切替できます</span></div></div>
 <div class="space-y-1 col-span-2"><button onclick="toggleBassCut()" id="bassCutBtn" class="w-full bg-gray-900 border border-gray-700 text-gray-300 text-[11px] py-2 rounded-lg font-bold transition active:scale-95">ベースカット（短く切る）：OFF</button></div>
 <div class="space-y-1 col-span-2"><p class="text-[10px] text-gray-400 font-bold">✂️ 楽器別カット（短く切る）</p><div id="trackCutPad" class="grid grid-cols-4 gap-1"></div></div>
+<div class="space-y-1 col-span-2"><p class="text-[10px] text-gray-400 font-bold">🎚️ 楽器別 音の長さ</p><div class="flex items-center gap-2"><select id="trackLenSelect" onchange="syncTrackLenUI()" class="bg-gray-900 border border-gray-700 text-gray-200 text-[11px] rounded-lg px-1 py-1.5"></select><input id="trackLenSlider" type="range" min="0.1" max="1.5" step="0.05" value="1.5" oninput="onTrackLenInput()" class="flex-1"><span id="trackLenVal" class="text-[11px] text-mvCyan font-bold whitespace-nowrap">1.50秒</span></div><button onclick="resetTrackLen()" class="w-full bg-gray-900 border border-gray-700 text-gray-300 text-[10px] py-1.5 rounded-lg font-bold transition active:scale-95">この楽器を標準（1.5秒）に戻す</button></div>
 <div class="space-y-1 col-span-2"><button onclick="toggleAllCut()" id="allCutBtn" class="w-full bg-gray-900 border border-gray-700 text-gray-300 text-[11px] py-2 rounded-lg font-bold transition active:scale-95">✂️ 全楽器カット（短く切る）：OFF</button></div>
 <div class="space-y-1 col-span-2"><button onclick="toggleBassMoog()" id="bassMoogBtn" class="w-full bg-gray-900 border border-gray-700 text-gray-300 text-[11px] py-2 rounded-lg font-bold transition active:scale-95">ベース音：重低音（通常）</button></div>
 
@@ -598,7 +599,7 @@
 <span class="text-[9px] text-mvPink font-mono">AI Melody</span>
 </div>
 <button onclick="aiAutoMelody()" class="w-full bg-gradient-to-r from-mvAccent to-mvPink text-white text-xs py-2.5 rounded-lg font-bold shadow-md transition active:scale-95">🎵 AIでメロディを自動作成</button>
-<button onclick="aiRisingMelody()" class="w-full bg-gradient-to-r from-cyan-500 to-blue-600 text-white text-xs py-2.5 rounded-lg font-bold shadow-md transition active:scale-95">📈 音階上げAIメロディ（繰り返し）</button>
+<button onclick="aiRisingMelody()" class="w-full bg-gradient-to-r from-cyan-500 to-blue-600 text-white text-xs py-2.5 rounded-lg font-bold shadow-md transition active:scale-95">📈 音階上げAI（1小節3回＋盛り上げ）</button>
 <p class="text-[9px] text-gray-500">今のスタイルのコード進行に沿って、歌えるメロディを全小節に作ります（今選んでいる楽器、ドラム系の時はピアノ）。押すたびに新しいメロディになります。</p>
 </div>
 
@@ -1374,25 +1375,35 @@ function aiAutoMelody() {
     alert('🎵 AI自動メロディを作りました（' + (trackNamesMap[target] || target) + '）。もう一度押すと別のメロディになります。');
 }
 
-/* 📈 音階上げAI：音階を1つずつ上げていくメロディを繰り返し作る */
+/* 📈 音階上げAI v2：1小節に3回音階を上げ、後半は伴奏を足してだんだん盛り上げる */
 function aiRisingMelody() {
     let target = activeTrack;
     if (['drums', 'tambourine', 'fx', 'sleighbell', 'bass'].indexOf(target) >= 0) { target = 'piano'; switchTrack('piano'); }
-    if (!confirm('音階上げAIメロディを「' + (trackNamesMap[target] || target) + '」に作ります。今の中身は置き換わります。よろしいですか？')) return;
+    if (!confirm('音階上げAI（1小節3回＋盛り上げ）を「' + (trackNamesMap[target] || target) + '」に作ります。今の中身は置き換わります。よろしいですか？')) return;
     const SCALE = ['C4', 'D4', 'E4', 'F4', 'G4', 'A4'];
-    const RHY = [0, 3, 6, 9, 12, 15];
     for (let b = 0; b < totalBars; b++) {
         let barSteps = new Array(currentStepsPerBar).fill(null);
-        let idx = b % SCALE.length;
-        RHY.forEach(function(st, i) {
-            if (st >= currentStepsPerBar) return;
-            barSteps[st] = { note: SCALE[idx % SCALE.length], duration: currentNoteDuration, velocity: (i === 0) ? 1.0 : 0.85 };
-            idx++;
-        });
+        const prog = totalBars > 1 ? b / (totalBars - 1) : 1;
+        const rises = prog < 0.34 ? 2 : 3;
+        const deg = b % SCALE.length;
+        for (let g = 0; g < rises; g++) {
+            const base = g * 6;
+            for (let k = 0; k < 3; k++) {
+                const st = base + k * 2;
+                if (st >= currentStepsPerBar) break;
+                barSteps[st] = { note: SCALE[(deg + g + k) % SCALE.length], duration: currentNoteDuration, velocity: 0.8 + 0.2 * prog };
+            }
+            if (prog >= 0.5) {
+                const ast = base + 3;
+                if (ast < currentStepsPerBar && !barSteps[ast]) {
+                    barSteps[ast] = { note: SCALE[(deg + g + 4) % SCALE.length], duration: currentNoteDuration, velocity: 0.7 };
+                }
+            }
+        }
         tracksData[target][b] = barSteps;
     }
     renderStepGrid();
-    alert('📈 音階上げAIメロディを作りました（' + (trackNamesMap[target] || target) + '）。');
+    alert('📈 音階上げAIを作りました（1小節3回上げ＋後半は伴奏で盛り上げ／' + (trackNamesMap[target] || target) + '）。');
 }
 
 function initApp() {
@@ -1666,6 +1677,42 @@ function renderTrackCutPad() {
     }).join('');
 }
 renderTrackCutPad();
+
+/* 🎚️ 楽器別 音の長さ：楽器ごとに音の長さを変える（標準は1.5秒） */
+let trackLenState = {};
+try { trackLenState = JSON.parse(localStorage.getItem('BANDLAND_TRACK_LEN_V1') || '{}') || {}; } catch (e) { trackLenState = {}; }
+function saveTrackLen() { try { localStorage.setItem('BANDLAND_TRACK_LEN_V1', JSON.stringify(trackLenState)); } catch (e) {} }
+function trackLenOf(t) { const v = parseFloat(trackLenState[t]); return isNaN(v) ? null : v; }
+function syncTrackLenUI() {
+    const sel = document.getElementById('trackLenSelect');
+    const slider = document.getElementById('trackLenSlider');
+    const label = document.getElementById('trackLenVal');
+    if (!sel || !slider || !label) return;
+    if (!sel.options.length) {
+        sel.innerHTML = TRACK_CUT_LIST.map(function(pair) { return '<option value="' + pair[0] + '">' + pair[1] + '</option>'; }).join('');
+    }
+    const v = trackLenOf(sel.value);
+    slider.value = (v == null ? 1.5 : v);
+    label.innerText = (v == null ? '1.50秒（標準）' : v.toFixed(2) + '秒');
+}
+function onTrackLenInput() {
+    const sel = document.getElementById('trackLenSelect');
+    const slider = document.getElementById('trackLenSlider');
+    const label = document.getElementById('trackLenVal');
+    if (!sel || !slider) return;
+    const v = parseFloat(slider.value);
+    trackLenState[sel.value] = v;
+    saveTrackLen();
+    if (label) label.innerText = v.toFixed(2) + '秒';
+}
+function resetTrackLen() {
+    const sel = document.getElementById('trackLenSelect');
+    if (!sel) return;
+    delete trackLenState[sel.value];
+    saveTrackLen();
+    syncTrackLenUI();
+}
+syncTrackLenUI();
 
 /* ✂️ ベースカット ON/OFF：音を短く切ってチョッパー感を出す */
 let bassCutOn = false;
@@ -2390,7 +2437,8 @@ return audioCtx;
             const g = audioCtx.createGain();
             const peak = Math.max(velocity * (kind === 'violin' ? 0.85 : 1.0), 0.0011);
             const natDur = bestBuf.duration / src.playbackRate.value;
-            const playDur = Math.min(natDur, Math.max(duration * 1.15, ((typeof allCutOn !== 'undefined' && allCutOn) || (typeof trackCutState !== 'undefined' && trackCutState[kind])) ? 0.1 : 0.35));
+            let playDur = Math.min(natDur, Math.max(duration * 1.15, ((typeof allCutOn !== 'undefined' && allCutOn) || (typeof trackCutState !== 'undefined' && trackCutState[kind])) ? 0.1 : 0.35));
+            if (typeof trackLenState !== 'undefined' && trackLenState[kind]) playDur = Math.min(playDur, Math.max(0.08, trackLenState[kind] * 1.15));
             g.gain.setValueAtTime(peak, now);
             g.gain.setValueAtTime(peak, now + Math.max(0.01, playDur - 0.12));
             g.gain.linearRampToValueAtTime(0.0001, now + playDur);
@@ -2431,6 +2479,7 @@ return audioCtx;
             const now = audioCtx.currentTime + (startDelay || 0);
             const targetOutputNode = trackGains[trackType] || masterGain;
             if ((typeof allCutOn !== 'undefined' && allCutOn) || (typeof trackCutState !== 'undefined' && trackCutState[trackType])) duration = Math.min(duration, 0.12);
+            if (typeof trackLenState !== 'undefined' && trackLenState[trackType]) duration = Math.min(duration, trackLenState[trackType]);
 
             if (trackType === 'harmonica') {
                 // ハーモニカ（複音）合わせ直し（2026-11-21）：基音中心の柔らかいリード。2枚のリードのうなりでゆらぐ
@@ -4918,4 +4967,3 @@ window.addEventListener('load', function() { setTimeout(refreshRecLibrary, 400);
     </script>
 </body>
 </html>
-
