@@ -98,6 +98,7 @@
                     <span id="recBtnText">🔴 試聴・記録モードON</span>
                 </button>
             </div>
+            <button onclick="undoLast()" id="undoBtn" class="w-full bg-gray-900 border border-mvCyan text-mvCyan text-[11px] py-2 rounded-xl font-bold transition active:scale-95" style="opacity:0.45">↩️ 一つ前に戻す</button>
             <button onclick="toggleCountIn()" id="countInBtn" class="w-full bg-gray-900 border border-gray-700 text-gray-300 font-bold py-2 rounded-xl text-xs transition active:scale-95">🔢 カウント音：OFF</button>
 
             <!-- ⏱️ 再生テンポ (BPM) 速度調整機能（クイック調整付き） -->
@@ -333,8 +334,7 @@
 <div class="space-y-1 col-span-2"><button onclick="toggleBassSub()" id="bassSubBtn" class="w-full bg-mvCyan/25 border border-mvCyan text-mvCyan text-[11px] py-2 rounded-lg font-bold transition active:scale-95">ベース超重低音：ON（固定）</button></div>
 <div class="space-y-1 col-span-2"><div class="flex justify-between text-gray-400"><span>ベース音色</span><span class="text-mvCyan font-bold">ボタンで切替できます</span></div></div>
 <div class="space-y-1 col-span-2"><button onclick="toggleBassCut()" id="bassCutBtn" class="w-full bg-gray-900 border border-gray-700 text-gray-300 text-[11px] py-2 rounded-lg font-bold transition active:scale-95">ベースカット（短く切る）：OFF</button></div>
-<div class="space-y-1 col-span-2"><p class="text-[10px] text-gray-400 font-bold">✂️ 楽器別カット（短く切る）</p><div id="trackCutPad" class="grid grid-cols-4 gap-1"></div></div>
-<div class="space-y-1 col-span-2"><p class="text-[10px] text-gray-400 font-bold">🎚️ 楽器別 音の長さ</p><div class="flex items-center gap-2"><select id="trackLenSelect" onchange="syncTrackLenUI()" class="bg-gray-900 border border-gray-700 text-gray-200 text-[11px] rounded-lg px-1 py-1.5"></select><input id="trackLenSlider" type="range" min="0.1" max="1.5" step="0.05" value="1.5" oninput="onTrackLenInput()" class="flex-1"><span id="trackLenVal" class="text-[11px] text-mvCyan font-bold whitespace-nowrap">1.50秒</span></div><button onclick="resetTrackLen()" class="w-full bg-gray-900 border border-gray-700 text-gray-300 text-[10px] py-1.5 rounded-lg font-bold transition active:scale-95">この楽器を標準（1.5秒）に戻す</button></div>
+<div class="space-y-1 col-span-2"><p class="text-[10px] text-gray-400 font-bold">🎚️ 楽器別 カット・音の長さ（楽器を選んで開く）</p><div id="trackFxAccordion" class="space-y-1"></div></div>
 <div class="space-y-1 col-span-2"><button onclick="toggleAllCut()" id="allCutBtn" class="w-full bg-gray-900 border border-gray-700 text-gray-300 text-[11px] py-2 rounded-lg font-bold transition active:scale-95">✂️ 全楽器カット（短く切る）：OFF</button></div>
 <div class="space-y-1 col-span-2"><button onclick="toggleBassMoog()" id="bassMoogBtn" class="w-full bg-gray-900 border border-gray-700 text-gray-300 text-[11px] py-2 rounded-lg font-bold transition active:scale-95">ベース音：重低音（通常）</button></div>
 
@@ -1114,56 +1114,204 @@ let currentChordStyle = 'single';
 let copiedBarData = null;
 
 const chordDefinitions = {
-'Am': ['A3', 'C4', 'E4'],
 'C': ['C3', 'E3', 'G3'],
-'G': ['G3', 'B3', 'D4'],
-'Em': ['E3', 'G3', 'B3'],
-'F': ['F3', 'A3', 'C4'],
-'Dm': ['D3', 'F3', 'A3'],
-'Dm7': ['D3', 'F3', 'A3', 'C4'],
-'Em7': ['E3', 'G3', 'B3', 'D4'],
-'E7': ['E3', 'G#3', 'B3', 'D4'],
-'FM7': ['F3', 'A3', 'C4', 'E4'],
-'Am7': ['A3', 'C4', 'E4', 'G4'],
-'Gsus4': ['G3', 'C4', 'D4'],
-'A': ['A3', 'C#4', 'E4'],
-'B': ['B3', 'D#4', 'F#4'],
-'D': ['D3', 'F#3', 'A3'],
-'E': ['E3', 'G#3', 'B3'],
-'Bm': ['B3', 'D4', 'F#4'],
-'F#m': ['F#3', 'A3', 'C#4'],
-'C#m': ['C#4', 'E4', 'G#4'],
-'A7': ['A3', 'C#4', 'E4', 'G4'],
-'B7': ['B3', 'D#4', 'F#4', 'A4'],
+'Cm': ['C3', 'D#3', 'G3'],
 'C7': ['C3', 'E3', 'G3', 'A#3'],
-'D7': ['D3', 'F#3', 'A3', 'C4'],
-'F7': ['F3', 'A3', 'C4', 'D#4'],
-'G7': ['G3', 'B3', 'D4', 'F4'],
 'CM7': ['C3', 'E3', 'G3', 'B3'],
-'DM7': ['D3', 'F#3', 'A3', 'C#4'],
-'EM7': ['E3', 'G#3', 'B3', 'D#4'],
-'GM7': ['G3', 'B3', 'D4', 'F#4'],
-'AM7': ['A3', 'C#4', 'E4', 'G#4'],
-'Bm7': ['B3', 'D4', 'F#4', 'A4'],
-'F#m7': ['F#3', 'A3', 'C#4', 'E4'],
-'C#m7': ['C#4', 'E4', 'G#4', 'B4'],
-'Asus4': ['A3', 'D4', 'E4'],
-'Dsus4': ['D3', 'G3', 'A3'],
-'Esus4': ['E3', 'A3', 'B3'],
+'Cm7': ['C3', 'D#3', 'G3', 'A#3'],
 'Csus4': ['C3', 'F3', 'G3'],
-'Fsus4': ['F3', 'A#3', 'C4'],
+'Csus2': ['C3', 'D3', 'G3'],
 'C6': ['C3', 'E3', 'G3', 'A3'],
-'G6': ['G3', 'B3', 'D4', 'E4'],
-'F6': ['F3', 'A3', 'C4', 'D4'],
-'A6': ['A3', 'C#4', 'E4', 'F#4'],
+'Cm6': ['C3', 'D#3', 'G3', 'A3'],
 'Cadd9': ['C3', 'E3', 'G3', 'D4'],
-'Gadd9': ['G3', 'B3', 'D4', 'A4'],
-'Fadd9': ['F3', 'A3', 'C4', 'G4'],
-'Dadd9': ['D3', 'F#3', 'A3', 'E4'],
-'Adim': ['A3', 'C4', 'D#4'],
-'Edim': ['E3', 'G3', 'A#3'],
+'Cdim': ['C3', 'D#3', 'F#3'],
 'Caug': ['C3', 'E3', 'G#3'],
-'Gaug': ['G3', 'B3', 'D#4']
+'C9': ['C3', 'E3', 'G3', 'A#3', 'D4'],
+'Cm9': ['C3', 'D#3', 'G3', 'A#3', 'D4'],
+'Cdim7': ['C3', 'D#3', 'F#3', 'A3'],
+'Cm7b5': ['C3', 'D#3', 'F#3', 'A#3'],
+'C#': ['C#3', 'F3', 'G#3'],
+'C#m': ['C#4', 'E4', 'G#4'],
+'C#7': ['C#3', 'F3', 'G#3', 'B3'],
+'C#M7': ['C#3', 'F3', 'G#3', 'C4'],
+'C#m7': ['C#4', 'E4', 'G#4', 'B4'],
+'C#sus4': ['C#3', 'F#3', 'G#3'],
+'C#sus2': ['C#3', 'D#3', 'G#3'],
+'C#6': ['C#3', 'F3', 'G#3', 'A#3'],
+'C#m6': ['C#3', 'E3', 'G#3', 'A#3'],
+'C#add9': ['C#3', 'F3', 'G#3', 'D#4'],
+'C#dim': ['C#3', 'E3', 'G3'],
+'C#aug': ['C#3', 'F3', 'A3'],
+'C#9': ['C#3', 'F3', 'G#3', 'B3', 'D#4'],
+'C#m9': ['C#3', 'E3', 'G#3', 'B3', 'D#4'],
+'C#dim7': ['C#3', 'E3', 'G3', 'A#3'],
+'C#m7b5': ['C#3', 'E3', 'G3', 'B3'],
+'D': ['D3', 'F#3', 'A3'],
+'Dm': ['D3', 'F3', 'A3'],
+'D7': ['D3', 'F#3', 'A3', 'C4'],
+'DM7': ['D3', 'F#3', 'A3', 'C#4'],
+'Dm7': ['D3', 'F3', 'A3', 'C4'],
+'Dsus4': ['D3', 'G3', 'A3'],
+'Dsus2': ['D3', 'E3', 'A3'],
+'D6': ['D3', 'F#3', 'A3', 'B3'],
+'Dm6': ['D3', 'F3', 'A3', 'B3'],
+'Dadd9': ['D3', 'F#3', 'A3', 'E4'],
+'Ddim': ['D3', 'F3', 'G#3'],
+'Daug': ['D3', 'F#3', 'A#3'],
+'D9': ['D3', 'F#3', 'A3', 'C4', 'E4'],
+'Dm9': ['D3', 'F3', 'A3', 'C4', 'E4'],
+'Ddim7': ['D3', 'F3', 'G#3', 'B3'],
+'Dm7b5': ['D3', 'F3', 'G#3', 'C4'],
+'D#': ['D#3', 'G3', 'A#3'],
+'D#m': ['D#3', 'F#3', 'A#3'],
+'D#7': ['D#3', 'G3', 'A#3', 'C#4'],
+'D#M7': ['D#3', 'G3', 'A#3', 'D4'],
+'D#m7': ['D#3', 'F#3', 'A#3', 'C#4'],
+'D#sus4': ['D#3', 'G#3', 'A#3'],
+'D#sus2': ['D#3', 'F3', 'A#3'],
+'D#6': ['D#3', 'G3', 'A#3', 'C4'],
+'D#m6': ['D#3', 'F#3', 'A#3', 'C4'],
+'D#add9': ['D#3', 'G3', 'A#3', 'F4'],
+'D#dim': ['D#3', 'F#3', 'A3'],
+'D#aug': ['D#3', 'G3', 'B3'],
+'D#9': ['D#3', 'G3', 'A#3', 'C#4', 'F4'],
+'D#m9': ['D#3', 'F#3', 'A#3', 'C#4', 'F4'],
+'D#dim7': ['D#3', 'F#3', 'A3', 'C4'],
+'D#m7b5': ['D#3', 'F#3', 'A3', 'C#4'],
+'E': ['E3', 'G#3', 'B3'],
+'Em': ['E3', 'G3', 'B3'],
+'E7': ['E3', 'G#3', 'B3', 'D4'],
+'EM7': ['E3', 'G#3', 'B3', 'D#4'],
+'Em7': ['E3', 'G3', 'B3', 'D4'],
+'Esus4': ['E3', 'A3', 'B3'],
+'Esus2': ['E3', 'F#3', 'B3'],
+'E6': ['E3', 'G#3', 'B3', 'C#4'],
+'Em6': ['E3', 'G3', 'B3', 'C#4'],
+'Eadd9': ['E3', 'G#3', 'B3', 'F#4'],
+'Edim': ['E3', 'G3', 'A#3'],
+'Eaug': ['E3', 'G#3', 'C4'],
+'E9': ['E3', 'G#3', 'B3', 'D4', 'F#4'],
+'Em9': ['E3', 'G3', 'B3', 'D4', 'F#4'],
+'Edim7': ['E3', 'G3', 'A#3', 'C#4'],
+'Em7b5': ['E3', 'G3', 'A#3', 'D4'],
+'F': ['F3', 'A3', 'C4'],
+'Fm': ['F3', 'G#3', 'C4'],
+'F7': ['F3', 'A3', 'C4', 'D#4'],
+'FM7': ['F3', 'A3', 'C4', 'E4'],
+'Fm7': ['F3', 'G#3', 'C4', 'D#4'],
+'Fsus4': ['F3', 'A#3', 'C4'],
+'Fsus2': ['F3', 'G3', 'C4'],
+'F6': ['F3', 'A3', 'C4', 'D4'],
+'Fm6': ['F3', 'G#3', 'C4', 'D4'],
+'Fadd9': ['F3', 'A3', 'C4', 'G4'],
+'Fdim': ['F3', 'G#3', 'B3'],
+'Faug': ['F3', 'A3', 'C#4'],
+'F9': ['F3', 'A3', 'C4', 'D#4', 'G4'],
+'Fm9': ['F3', 'G#3', 'C4', 'D#4', 'G4'],
+'Fdim7': ['F3', 'G#3', 'B3', 'D4'],
+'Fm7b5': ['F3', 'G#3', 'B3', 'D#4'],
+'F#': ['F#3', 'A#3', 'C#4'],
+'F#m': ['F#3', 'A3', 'C#4'],
+'F#7': ['F#3', 'A#3', 'C#4', 'E4'],
+'F#M7': ['F#3', 'A#3', 'C#4', 'F4'],
+'F#m7': ['F#3', 'A3', 'C#4', 'E4'],
+'F#sus4': ['F#3', 'B3', 'C#4'],
+'F#sus2': ['F#3', 'G#3', 'C#4'],
+'F#6': ['F#3', 'A#3', 'C#4', 'D#4'],
+'F#m6': ['F#3', 'A3', 'C#4', 'D#4'],
+'F#add9': ['F#3', 'A#3', 'C#4', 'G#4'],
+'F#dim': ['F#3', 'A3', 'C4'],
+'F#aug': ['F#3', 'A#3', 'D4'],
+'F#9': ['F#3', 'A#3', 'C#4', 'E4', 'G#4'],
+'F#m9': ['F#3', 'A3', 'C#4', 'E4', 'G#4'],
+'F#dim7': ['F#3', 'A3', 'C4', 'D#4'],
+'F#m7b5': ['F#3', 'A3', 'C4', 'E4'],
+'G': ['G3', 'B3', 'D4'],
+'Gm': ['G3', 'A#3', 'D4'],
+'G7': ['G3', 'B3', 'D4', 'F4'],
+'GM7': ['G3', 'B3', 'D4', 'F#4'],
+'Gm7': ['G3', 'A#3', 'D4', 'F4'],
+'Gsus4': ['G3', 'C4', 'D4'],
+'Gsus2': ['G3', 'A3', 'D4'],
+'G6': ['G3', 'B3', 'D4', 'E4'],
+'Gm6': ['G3', 'A#3', 'D4', 'E4'],
+'Gadd9': ['G3', 'B3', 'D4', 'A4'],
+'Gdim': ['G3', 'A#3', 'C#4'],
+'Gaug': ['G3', 'B3', 'D#4'],
+'G9': ['G3', 'B3', 'D4', 'F4', 'A4'],
+'Gm9': ['G3', 'A#3', 'D4', 'F4', 'A4'],
+'Gdim7': ['G3', 'A#3', 'C#4', 'E4'],
+'Gm7b5': ['G3', 'A#3', 'C#4', 'F4'],
+'G#': ['G#3', 'C4', 'D#4'],
+'G#m': ['G#3', 'B3', 'D#4'],
+'G#7': ['G#3', 'C4', 'D#4', 'F#4'],
+'G#M7': ['G#3', 'C4', 'D#4', 'G4'],
+'G#m7': ['G#3', 'B3', 'D#4', 'F#4'],
+'G#sus4': ['G#3', 'C#4', 'D#4'],
+'G#sus2': ['G#3', 'A#3', 'D#4'],
+'G#6': ['G#3', 'C4', 'D#4', 'F4'],
+'G#m6': ['G#3', 'B3', 'D#4', 'F4'],
+'G#add9': ['G#3', 'C4', 'D#4', 'A#4'],
+'G#dim': ['G#3', 'B3', 'D4'],
+'G#aug': ['G#3', 'C4', 'E4'],
+'G#9': ['G#3', 'C4', 'D#4', 'F#4', 'A#4'],
+'G#m9': ['G#3', 'B3', 'D#4', 'F#4', 'A#4'],
+'G#dim7': ['G#3', 'B3', 'D4', 'F4'],
+'G#m7b5': ['G#3', 'B3', 'D4', 'F#4'],
+'A': ['A3', 'C#4', 'E4'],
+'Am': ['A3', 'C4', 'E4'],
+'A7': ['A3', 'C#4', 'E4', 'G4'],
+'AM7': ['A3', 'C#4', 'E4', 'G#4'],
+'Am7': ['A3', 'C4', 'E4', 'G4'],
+'Asus4': ['A3', 'D4', 'E4'],
+'Asus2': ['A3', 'B3', 'E4'],
+'A6': ['A3', 'C#4', 'E4', 'F#4'],
+'Am6': ['A3', 'C4', 'E4', 'F#4'],
+'Aadd9': ['A3', 'C#4', 'E4', 'B4'],
+'Adim': ['A3', 'C4', 'D#4'],
+'Aaug': ['A3', 'C#4', 'F4'],
+'A9': ['A3', 'C#4', 'E4', 'G4', 'B4'],
+'Am9': ['A3', 'C4', 'E4', 'G4', 'B4'],
+'Adim7': ['A3', 'C4', 'D#4', 'F#4'],
+'Am7b5': ['A3', 'C4', 'D#4', 'G4'],
+'A#': ['A#3', 'D4', 'F4'],
+'A#m': ['A#3', 'C#4', 'F4'],
+'A#7': ['A#3', 'D4', 'F4', 'G#4'],
+'A#M7': ['A#3', 'D4', 'F4', 'A4'],
+'A#m7': ['A#3', 'C#4', 'F4', 'G#4'],
+'A#sus4': ['A#3', 'D#4', 'F4'],
+'A#sus2': ['A#3', 'C4', 'F4'],
+'A#6': ['A#3', 'D4', 'F4', 'G4'],
+'A#m6': ['A#3', 'C#4', 'F4', 'G4'],
+'A#add9': ['A#3', 'D4', 'F4', 'C5'],
+'A#dim': ['A#3', 'C#4', 'E4'],
+'A#aug': ['A#3', 'D4', 'F#4'],
+'A#9': ['A#3', 'D4', 'F4', 'G#4', 'C5'],
+'A#m9': ['A#3', 'C#4', 'F4', 'G#4', 'C5'],
+'A#dim7': ['A#3', 'C#4', 'E4', 'G4'],
+'A#m7b5': ['A#3', 'C#4', 'E4', 'G#4'],
+'B': ['B3', 'D#4', 'F#4'],
+'Bm': ['B3', 'D4', 'F#4'],
+'B7': ['B3', 'D#4', 'F#4', 'A4'],
+'BM7': ['B3', 'D#4', 'F#4', 'A#4'],
+'Bm7': ['B3', 'D4', 'F#4', 'A4'],
+'Bsus4': ['B3', 'E4', 'F#4'],
+'Bsus2': ['B3', 'C#4', 'F#4'],
+'B6': ['B3', 'D#4', 'F#4', 'G#4'],
+'Bm6': ['B3', 'D4', 'F#4', 'G#4'],
+'Badd9': ['B3', 'D#4', 'F#4', 'C#5'],
+'Bdim': ['B3', 'D4', 'F4'],
+'Baug': ['B3', 'D#4', 'G4'],
+'B9': ['B3', 'D#4', 'F#4', 'A4', 'C#5'],
+'Bm9': ['B3', 'D4', 'F#4', 'A4', 'C#5'],
+'Bdim7': ['B3', 'D4', 'F4', 'G#4'],
+'Bm7b5': ['B3', 'D4', 'F4', 'A4'],
+'C7sus4': ['C3', 'F3', 'G3', 'A#3'],
+'D7sus4': ['D3', 'G3', 'A3', 'C4'],
+'E7sus4': ['E3', 'A3', 'B3', 'D4'],
+'F7sus4': ['F3', 'A#3', 'C4', 'D#4'],
+'G7sus4': ['G3', 'C4', 'D4', 'F4'],
+'A7sus4': ['A3', 'D4', 'E4', 'G4']
 };
 
 const drum4Parts = [
@@ -1346,6 +1494,7 @@ function aiAutoMelody() {
     let target = activeTrack;
     if (['drums', 'tambourine', 'fx', 'sleighbell', 'bass'].indexOf(target) >= 0) { target = 'piano'; switchTrack('piano'); }
     if (!confirm('AI自動メロディを「' + (trackNamesMap[target] || target) + '」に作ります。今の' + (trackNamesMap[target] || target) + 'の中身は置き換わります。よろしいですか？')) return;
+    pushUndo();
     const RH = conf.rhythms || [[0, 3, 8, 11, 16]];
     for (let b = 0; b < totalBars; b++) {
         const chord = conf.prog[b % conf.prog.length];
@@ -1380,6 +1529,7 @@ function aiRisingMelody() {
     let target = activeTrack;
     if (['drums', 'tambourine', 'fx', 'sleighbell', 'bass'].indexOf(target) >= 0) { target = 'piano'; switchTrack('piano'); }
     if (!confirm('音階上げAI（1小節3回＋盛り上げ）を「' + (trackNamesMap[target] || target) + '」に作ります。今の中身は置き換わります。よろしいですか？')) return;
+    pushUndo();
     const SCALE = ['C4', 'D4', 'E4', 'F4', 'G4', 'A4'];
     for (let b = 0; b < totalBars; b++) {
         let barSteps = new Array(currentStepsPerBar).fill(null);
@@ -1666,53 +1816,92 @@ let trackCutState = {};
 try { trackCutState = JSON.parse(localStorage.getItem('BANDLAND_TRACK_CUT_V1') || '{}') || {}; } catch (e) { trackCutState = {}; }
 const TRACK_CUT_LIST = [['piano','ピアノ'],['vocal','ボーカル'],['bass','ベース'],['acoustic','アコギ'],['electric','エレキ'],['violin','バイオリン'],['trumpet','トランペット'],['drums','ドラム'],['tambourine','タンバリン'],['bell','鐘'],['gong','ドラ'],['synth','シンセ'],['electone','エレクトーン'],['trombone','トロンボーン'],['tuba','チューバ'],['fx','効果音'],['harmonica','ハーモニカ'],['elecburn','エレキバーン'],['sleighbell','トナカイ鈴']];
 function saveTrackCut() { try { localStorage.setItem('BANDLAND_TRACK_CUT_V1', JSON.stringify(trackCutState)); } catch (e) {} }
-function toggleTrackCut(t) { trackCutState[t] = !trackCutState[t]; saveTrackCut(); renderTrackCutPad(); }
-function renderTrackCutPad() {
-    const pad = document.getElementById('trackCutPad');
-    if (!pad) return;
-    pad.innerHTML = TRACK_CUT_LIST.map(function(pair) {
-        const on = !!trackCutState[pair[0]];
-        const cls = on ? 'bg-mvCyan/25 border border-mvCyan text-mvCyan' : 'bg-gray-900 border border-gray-700 text-gray-300';
-        return '<button onclick="toggleTrackCut(\'' + pair[0] + '\')" class="' + cls + ' text-[10px] py-1.5 rounded-lg font-bold transition active:scale-95">' + pair[1] + (on ? '：ON' : '') + '</button>';
+function toggleTrackCut(t) { trackCutState[t] = !trackCutState[t]; saveTrackCut(); renderTrackFxAccordion(); }
+let trackFxOpen = null;
+function toggleTrackFx(t) { trackFxOpen = (trackFxOpen === t) ? null : t; renderTrackFxAccordion(); }
+function renderTrackFxAccordion() {
+    const box = document.getElementById('trackFxAccordion');
+    if (!box) return;
+    box.innerHTML = TRACK_CUT_LIST.map(function(pair) {
+        const t = pair[0], nm = pair[1];
+        const cut = !!trackCutState[t];
+        const lv = (typeof trackLenOf === 'function') ? trackLenOf(t) : null;
+        const open = (trackFxOpen === t);
+        let badge = '';
+        if (cut) badge += ' <span class="text-mvCyan">✂️ON</span>';
+        if (lv != null) badge += ' <span class="text-mvCyan">' + lv.toFixed(2) + '秒</span>';
+        let h = '<div class="border border-gray-800 rounded-lg overflow-hidden">';
+        h += '<button onclick="toggleTrackFx(\'' + t + '\')" class="w-full flex items-center justify-between bg-gray-900 px-2 py-2 text-[11px] font-bold text-gray-200"><span>' + nm + badge + '</span><span>' + (open ? '▲' : '▼') + '</span></button>';
+        if (open) {
+            h += '<div class="p-2 space-y-2 bg-black/30">';
+            h += '<button onclick="toggleTrackCut(\'' + t + '\')" class="' + (cut ? 'bg-mvCyan/25 border border-mvCyan text-mvCyan' : 'bg-gray-900 border border-gray-700 text-gray-300') + ' w-full text-[11px] py-2 rounded-lg font-bold transition active:scale-95">✂️ カット（短く切る）：' + (cut ? 'ON' : 'OFF') + '</button>';
+            h += '<div class="flex items-center gap-2"><span class="text-[10px] text-gray-400 whitespace-nowrap">音の長さ</span><input type="range" min="0.1" max="1.5" step="0.05" value="' + (lv == null ? 1.5 : lv) + '" oninput="onTrackLenSlider(\'' + t + '\', this.value)" onchange="renderTrackFxAccordion()" class="flex-1"><span id="trackFxLenVal-' + t + '" class="text-[11px] text-mvCyan font-bold whitespace-nowrap">' + (lv == null ? '1.50秒（標準）' : lv.toFixed(2) + '秒') + '</span></div>';
+            h += '<button onclick="resetTrackLenFx(\'' + t + '\')" class="w-full bg-gray-900 border border-gray-700 text-gray-300 text-[10px] py-1.5 rounded-lg font-bold transition active:scale-95">長さを標準（1.5秒）に戻す</button>';
+            h += '</div>';
+        }
+        h += '</div>';
+        return h;
     }).join('');
 }
-renderTrackCutPad();
-
-/* 🎚️ 楽器別 音の長さ：楽器ごとに音の長さを変える（標準は1.5秒） */
+/* 🎚️ 楽器別 音の長さ（アコーディオン内で調整） */
 let trackLenState = {};
 try { trackLenState = JSON.parse(localStorage.getItem('BANDLAND_TRACK_LEN_V1') || '{}') || {}; } catch (e) { trackLenState = {}; }
 function saveTrackLen() { try { localStorage.setItem('BANDLAND_TRACK_LEN_V1', JSON.stringify(trackLenState)); } catch (e) {} }
 function trackLenOf(t) { const v = parseFloat(trackLenState[t]); return isNaN(v) ? null : v; }
-function syncTrackLenUI() {
-    const sel = document.getElementById('trackLenSelect');
-    const slider = document.getElementById('trackLenSlider');
-    const label = document.getElementById('trackLenVal');
-    if (!sel || !slider || !label) return;
-    if (!sel.options.length) {
-        sel.innerHTML = TRACK_CUT_LIST.map(function(pair) { return '<option value="' + pair[0] + '">' + pair[1] + '</option>'; }).join('');
+function onTrackLenSlider(t, v) {
+    const val = parseFloat(v);
+    if (isNaN(val)) return;
+    trackLenState[t] = val;
+    saveTrackLen();
+    const el = document.getElementById('trackFxLenVal-' + t);
+    if (el) el.innerText = val.toFixed(2) + '秒';
+}
+function resetTrackLenFx(t) { delete trackLenState[t]; saveTrackLen(); renderTrackFxAccordion(); }
+
+/* ↩️ 一つ前に戻す：AI・消去・貼り付けなどの前に今の状態を覚える */
+let __undoStack = [];
+let __lastManualPush = 0;
+function pushUndo(manual) {
+    try {
+        const snap = JSON.stringify({ d: tracksData, b: totalBars });
+        if (__undoStack.length && __undoStack[__undoStack.length - 1] === snap) return;
+        if (manual) { const n = Date.now(); if (n - __lastManualPush < 4000) return; __lastManualPush = n; }
+        __undoStack.push(snap);
+        if (__undoStack.length > 10) __undoStack.shift();
+        try { localStorage.setItem('BANDLAND_UNDO_V1', snap); } catch (e) {}
+    } catch (e) {}
+    syncUndoBtn();
+}
+function undoLast() {
+    let snap = __undoStack.pop();
+    if (!snap) {
+        try { snap = localStorage.getItem('BANDLAND_UNDO_V1'); } catch (e) {}
+        if (snap) { try { localStorage.removeItem('BANDLAND_UNDO_V1'); } catch (e) {} }
     }
-    const v = trackLenOf(sel.value);
-    slider.value = (v == null ? 1.5 : v);
-    label.innerText = (v == null ? '1.50秒（標準）' : v.toFixed(2) + '秒');
+    if (!snap) { alert('戻す前の状態がありません。'); syncUndoBtn(); return; }
+    try {
+        const o = JSON.parse(snap);
+        if (o && o.d) {
+            Object.keys(tracksData).forEach(function(k) { delete tracksData[k]; });
+            Object.keys(o.d).forEach(function(k) { tracksData[k] = o.d[k]; });
+        }
+        if (o && o.b) totalBars = o.b;
+        if (typeof renderBarSelector === 'function') renderBarSelector();
+        renderStepGrid();
+        if (typeof scheduleAutosave === 'function') scheduleAutosave();
+        alert('↩️ 一つ前に戻しました。');
+    } catch (e) {}
+    syncUndoBtn();
 }
-function onTrackLenInput() {
-    const sel = document.getElementById('trackLenSelect');
-    const slider = document.getElementById('trackLenSlider');
-    const label = document.getElementById('trackLenVal');
-    if (!sel || !slider) return;
-    const v = parseFloat(slider.value);
-    trackLenState[sel.value] = v;
-    saveTrackLen();
-    if (label) label.innerText = v.toFixed(2) + '秒';
+function syncUndoBtn() {
+    const b = document.getElementById('undoBtn');
+    if (!b) return;
+    let has = __undoStack.length > 0;
+    if (!has) { try { has = !!localStorage.getItem('BANDLAND_UNDO_V1'); } catch (e) {} }
+    b.style.opacity = has ? '1' : '0.45';
 }
-function resetTrackLen() {
-    const sel = document.getElementById('trackLenSelect');
-    if (!sel) return;
-    delete trackLenState[sel.value];
-    saveTrackLen();
-    syncTrackLenUI();
-}
-syncTrackLenUI();
+renderTrackFxAccordion();
+syncUndoBtn();
 
 /* ✂️ ベースカット ON/OFF：音を短く切ってチョッパー感を出す */
 let bassCutOn = false;
@@ -3325,8 +3514,8 @@ return audioCtx;
             const tabs = document.getElementById('chordScaleTabs');
             if (!tabs) return;
             tabs.innerHTML = '';
-            const roots = ['C', 'D', 'E', 'F', 'G', 'A', 'B', 'F#', 'C#'];
-            const labels = ['ド', 'レ', 'ミ', 'ファ', 'ソ', 'ラ', 'シ', 'ファ#', 'ド#'];
+            const roots = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+            const labels = ['ド', 'ド#', 'レ', 'レ#', 'ミ', 'ファ', 'ファ#', 'ソ', 'ソ#', 'ラ', 'ラ#', 'シ'];
             roots.forEach(function(root, i) {
                 const b = document.createElement('button');
                 if (root === chordScaleTab) { b.className = 'bg-mvAccent text-white text-[10px] font-bold px-2.5 py-1.5 rounded-lg'; }
@@ -3390,6 +3579,7 @@ return audioCtx;
             let prog = generatedProg.length ? generatedProg.slice() : (freeChordSeq.length ? freeChordSeq.slice() : null);
             if (!prog) { genBrightProg(); prog = generatedProg.slice(); }
             if (!confirm('進行（' + prog.join(' → ') + '）でAI作曲します。\nドラム・ベース・エレキ・ピアノは置き換わります。よろしいですか？')) return;
+            pushUndo();
             const steps = currentStepsPerBar;
             const drumPat = ['KICK', 'HH', 'KICK', 'HH', 'HH', 'SNARE', 'HH', 'SNARE'];
             const rhythms = [[0, 4, 8, 12], [0, 2, 4, 6, 8, 10, 12, 14], [0, 4, 9, 12], [0, 2, 8, 10, 16]];
@@ -3617,6 +3807,7 @@ renderElecFreeSeq();
         }
 
         function handleStepGridClick(stepIdx) {
+            pushUndo(true);
             currentStepPointer = stepIdx;
             updatePointerDisplay();
 
@@ -3774,12 +3965,14 @@ function insertEmptyIntroBars(barsCount) {
 
         function pasteCurrentBarData() {
             if (!copiedBarData) { alert("コピーされたデータがありません。"); return; }
+            pushUndo();
             tracksData[activeTrack][activeBar - 1] = JSON.parse(JSON.stringify(copiedBarData));
             renderStepGrid();
         }
 
         function duplicateCurrentBarToNext() {
             if (activeBar < totalBars) {
+                pushUndo();
                 tracksData[activeTrack][activeBar] = JSON.parse(JSON.stringify(tracksData[activeTrack][activeBar - 1]));
                 activeBar++;
                 renderBarSelector();
@@ -3788,12 +3981,14 @@ function insertEmptyIntroBars(barsCount) {
         }
 
         function clearCurrentBar() {
+            pushUndo();
             tracksData[activeTrack][activeBar - 1] = new Array(currentStepsPerBar).fill(null);
             renderStepGrid();
         }
 
         function clearAllTracksData() {
             if (confirm("全トラックのデータをクリアしますか？")) {
+                pushUndo();
                 Object.keys(tracksData).forEach(trackKey => { tracksData[trackKey] = createTrackExpression(currentStepsPerBar); });
                 renderStepGrid();
                 alert("✨ クリアしました。");
@@ -3801,6 +3996,7 @@ function insertEmptyIntroBars(barsCount) {
         }
 
         function generateFullAIPolishSong() {
+            pushUndo();
             const conf = GENRE_CONF[currentGenre] || GENRE_CONF['popping'];
             const isPops = conf.light;
             const chordProgression = conf.prog;
@@ -3865,6 +4061,7 @@ function insertEmptyIntroBars(barsCount) {
         function clearCurrentTrack() {
             const nm = trackNamesMap[activeTrack] || activeTrack;
             if (!confirm('「' + nm + '」の音を、1小節目から全部消しますか？')) return;
+            pushUndo();
             for (let b = 0; b < totalBars; b++) {
                 if (!tracksData[activeTrack] || !tracksData[activeTrack][b]) continue;
                 for (let s = 0; s < tracksData[activeTrack][b].length; s++) tracksData[activeTrack][b][s] = null;
@@ -3872,6 +4069,7 @@ function insertEmptyIntroBars(barsCount) {
             renderStepGrid();
         }
         function generateCurrentTrackAIMelody() {
+            pushUndo();
             const conf = GENRE_CONF[currentGenre] || GENRE_CONF['popping'];
             const isDrumTrack = (activeTrack === 'drums' || activeTrack === 'tambourine' || activeTrack === 'fx' || activeTrack === 'sleighbell');
             if (activeTrack === 'bass') {
