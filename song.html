@@ -507,6 +507,24 @@
 </div>
 </div>
 
+<!-- リズム手作り -->
+<div class="bg-mvCard border border-orange-400/50 rounded-2xl p-3 shadow-xl space-y-2">
+<div class="flex items-center justify-between">
+<span class="text-xs text-white font-bold">🥁 リズム手作り（1小節）</span>
+<span class="text-[9px] text-orange-300 font-mono">Rhythm Maker</span>
+</div>
+<p class="text-[9px] text-gray-400">マスをタップで音が入ります（1マスに1つの音）。連打や、速いシンバルだけ、も作れます。名前を付けて保存できます。</p>
+<div class="flex items-center justify-between bg-gray-900/60 border border-gray-800 rounded-lg px-2 py-1"><span class="text-[10px] text-gray-400 font-bold">速さ</span><button onclick="rhythmBpm(-10)" class="bg-gray-900 border border-gray-700 text-white text-[11px] px-3 py-1 rounded font-bold">－10</button><span id="rhythmBpmLabel" class="text-[11px] text-mvCyan font-bold">128 BPM</span><button onclick="rhythmBpm(10)" class="bg-gray-900 border border-gray-700 text-white text-[11px] px-3 py-1 rounded font-bold">＋10</button></div>
+<div id="rhythmGrid" class="space-y-1"></div>
+<div class="grid grid-cols-3 gap-1">
+<button onclick="toggleRhythmPlay()" id="rhythmPlayBtn" class="bg-orange-500/25 border border-orange-400 text-white text-[11px] py-2 rounded-lg font-bold transition active:scale-95">▶ ループ再生</button>
+<button onclick="clearRhythmDraft()" class="bg-gray-900 border border-gray-700 text-gray-300 text-[11px] py-2 rounded-lg font-bold transition active:scale-95">全消し</button>
+<button onclick="saveRhythmDraft()" class="bg-gray-900 border border-gray-700 text-gray-300 text-[11px] py-2 rounded-lg font-bold transition active:scale-95">💾 名前を付けて保存</button>
+</div>
+<button onclick="applyRhythmToSong()" class="w-full bg-mvAccent/25 border border-mvAccent text-white text-[11px] py-2 rounded-lg font-bold transition active:scale-95">🎼 このリズムを曲のドラム全小節に入れる</button>
+<div id="rhythmSavedList" class="space-y-1"></div>
+</div>
+
 <!-- 楽器パネル（選択・カット・長さを1か所に） -->
 <div class="bg-mvCard border border-gray-800/80 rounded-2xl p-3 shadow-xl space-y-2">
 <div class="flex items-center justify-between">
@@ -1800,6 +1818,138 @@ function saveTrackCut() { try { localStorage.setItem('BANDLAND_TRACK_CUT_V1', JS
 function toggleTrackCut(t) { trackCutState[t] = !trackCutState[t]; saveTrackCut(); renderTrackFxAccordion(); }
 let trackFxOpen = null;
 function toggleTrackFx(t) { const opening = (trackFxOpen !== t); trackFxOpen = opening ? t : null; if (opening && typeof switchTrack === 'function') { try { switchTrack(t); } catch (e) {} } renderTrackFxAccordion(); }
+
+/* 🥁 リズム手作り */
+const RHYTHM_PARTS = [['KICK','ドン'],['SNARE','パッ'],['HH','チッ'],['CRASH','バーン'],['TOM','トム'],['RIM','リム'],['COWBELL','カウベル'],['SHAKER','シャカ']];
+const RHYTHM_KEY = 'BANDLAND_RHYTHM_V1';
+let rhythmStore = { draft: {}, saved: {} };
+try { const __rr = JSON.parse(localStorage.getItem(RHYTHM_KEY) || 'null'); if (__rr && __rr.draft) rhythmStore = __rr; } catch (e) {}
+let rhythmPlaying = false;
+let rhythmTimer = null;
+let rhythmStep = 0;
+function rhythmStepCount() { return (typeof currentStepsPerBar === 'number' && currentStepsPerBar > 0) ? currentStepsPerBar : 18; }
+function saveRhythmStore() { try { localStorage.setItem(RHYTHM_KEY, JSON.stringify(rhythmStore)); } catch (e) {} }
+function rhythmArr(part) { const n = rhythmStepCount(); if (!Array.isArray(rhythmStore.draft[part]) || rhythmStore.draft[part].length !== n) rhythmStore.draft[part] = new Array(n).fill(false); return rhythmStore.draft[part]; }
+function renderRhythmGrid() {
+    const box = document.getElementById('rhythmGrid');
+    if (!box) return;
+    const n = rhythmStepCount();
+    let html = '';
+    RHYTHM_PARTS.forEach(function(p) {
+        const arr = rhythmArr(p[0]);
+        html += '<div class="flex items-center gap-1"><span class="text-[10px] text-orange-200 font-bold w-14 shrink-0">' + p[1] + '</span><div class="grid gap-[2px] flex-1" style="grid-template-columns:repeat(' + n + ',minmax(0,1fr))">';
+        for (let i = 0; i < n; i++) {
+            const on = !!arr[i];
+            html += '<button data-rs="' + i + '" onclick="tapRhythmStep(\'' + p[0] + '\',' + i + ')" class="' + (on ? 'bg-orange-400 text-black' : 'bg-gray-900 text-gray-600') + ' border border-gray-800 text-[8px] py-1.5 rounded transition active:scale-95">' + (on ? '●' : '・') + '</button>';
+        }
+        html += '</div></div>';
+    });
+    box.innerHTML = html;
+}
+function tapRhythmStep(part, idx) {
+    const arr = rhythmArr(part);
+    const on = !arr[idx];
+    RHYTHM_PARTS.forEach(function(p) { rhythmArr(p[0])[idx] = false; });
+    arr[idx] = on;
+    if (on) { getAudioContext(); playSoundWithExpression('drums', { note: part, duration: 0.25, velocity: 1.0 }); }
+    saveRhythmStore();
+    renderRhythmGrid();
+}
+function clearRhythmDraft() {
+    RHYTHM_PARTS.forEach(function(p) { rhythmArr(p[0]).fill(false); });
+    saveRhythmStore();
+    renderRhythmGrid();
+}
+function rhythmTick() {
+    const n = rhythmStepCount();
+    RHYTHM_PARTS.forEach(function(p) {
+        if (rhythmArr(p[0])[rhythmStep]) playSoundWithExpression('drums', { note: p[0], duration: 0.2, velocity: 0.95 });
+    });
+    document.querySelectorAll('#rhythmGrid [data-rs]').forEach(function(b) {
+        b.style.outline = (parseInt(b.getAttribute('data-rs')) === rhythmStep) ? '2px solid #22d3ee' : '';
+    });
+    rhythmStep = (rhythmStep + 1) % n;
+}
+function toggleRhythmPlay() {
+    const btn = document.getElementById('rhythmPlayBtn');
+    if (rhythmPlaying) {
+        rhythmPlaying = false;
+        if (rhythmTimer) clearInterval(rhythmTimer);
+        rhythmTimer = null;
+        if (btn) btn.innerText = '▶ ループ再生';
+        document.querySelectorAll('#rhythmGrid [data-rs]').forEach(function(b) { b.style.outline = ''; });
+        return;
+    }
+    getAudioContext();
+    rhythmPlaying = true;
+    rhythmStep = 0;
+    if (btn) btn.innerText = '⏹ 止める';
+    const stepMs = (60 / currentBpm) * 4 / rhythmStepCount() * 1000;
+    rhythmTick();
+    rhythmTimer = setInterval(rhythmTick, stepMs);
+}
+function rhythmBpm(delta) {
+    setBpm(currentBpm + delta);
+    const lb = document.getElementById('rhythmBpmLabel');
+    if (lb) lb.innerText = currentBpm + ' BPM';
+    if (rhythmPlaying) {
+        if (rhythmTimer) clearInterval(rhythmTimer);
+        const stepMs = (60 / currentBpm) * 4 / rhythmStepCount() * 1000;
+        rhythmTimer = setInterval(rhythmTick, stepMs);
+    }
+}
+function saveRhythmDraft() {
+    const name = prompt('リズムの名前', 'リズム' + (Object.keys(rhythmStore.saved).length + 1));
+    if (!name) return;
+    rhythmStore.saved[name] = JSON.parse(JSON.stringify(rhythmStore.draft));
+    saveRhythmStore();
+    renderRhythmSaved();
+}
+function renderRhythmSaved() {
+    const box = document.getElementById('rhythmSavedList');
+    if (!box) return;
+    const names = Object.keys(rhythmStore.saved);
+    if (!names.length) { box.innerHTML = ''; return; }
+    let html = '<p class="text-[10px] text-gray-400 font-bold">保存したリズム</p>';
+    names.forEach(function(nm) {
+        html += '<div class="flex items-center gap-1 bg-gray-900/60 border border-gray-800 rounded-lg px-2 py-1"><span class="text-[11px] text-white font-bold flex-1">' + nm + '</span>'
+            + '<button onclick="loadRhythmSaved(\'' + nm.replace(/'/g, "\\'") + '\')" class="bg-mvCyan/20 border border-mvCyan text-mvCyan text-[10px] px-2 py-1 rounded font-bold">読込</button>'
+            + '<button onclick="deleteRhythmSaved(\'' + nm.replace(/'/g, "\\'") + '\')" class="bg-gray-900 border border-gray-700 text-gray-400 text-[10px] px-2 py-1 rounded font-bold">削除</button></div>';
+    });
+    box.innerHTML = html;
+}
+function loadRhythmSaved(name) {
+    if (!rhythmStore.saved[name]) return;
+    rhythmStore.draft = JSON.parse(JSON.stringify(rhythmStore.saved[name]));
+    saveRhythmStore();
+    renderRhythmGrid();
+}
+function deleteRhythmSaved(name) {
+    if (!confirm('「' + name + '」を削除しますか？')) return;
+    delete rhythmStore.saved[name];
+    saveRhythmStore();
+    renderRhythmSaved();
+}
+function applyRhythmToSong() {
+    if (!confirm('このリズムを、曲のドラム全小節に入れます（今のドラムは置き換わります）。よろしいですか？')) return;
+    if (typeof pushUndo === 'function') pushUndo();
+    const n = rhythmStepCount();
+    for (let b = 0; b < totalBars; b++) {
+        const arr = new Array(n).fill(null);
+        for (let i = 0; i < n; i++) {
+            for (let k = 0; k < RHYTHM_PARTS.length; k++) {
+                if (rhythmArr(RHYTHM_PARTS[k][0])[i]) { arr[i] = { note: RHYTHM_PARTS[k][0], duration: 0.15, velocity: 0.95 }; break; }
+            }
+        }
+        tracksData['drums'][b] = arr;
+    }
+    if (activeTrack === 'drums') renderStepGrid();
+    alert('🥁 リズムを全小節のドラムに入れました');
+}
+renderRhythmGrid();
+renderRhythmSaved();
+(function(){ const lb = document.getElementById('rhythmBpmLabel'); if (lb) lb.innerText = currentBpm + ' BPM'; })();
+
 function renderTrackFxAccordion() {
     const box = document.getElementById('trackFxAccordion');
     if (!box) return;
@@ -5171,4 +5321,4 @@ window.addEventListener('load', function() { setTimeout(refreshRecLibrary, 400);
         window.onload = function() { initApp(); };
     </script>
 </body>
-</html>ら
+</html>
