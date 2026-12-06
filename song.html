@@ -327,6 +327,7 @@
 </h3>
 <button onclick="toggleMixerPanel()" class="text-[10px] text-mvCyan hover:underline">表示切替</button>
 </div>
+<div class="flex items-center gap-2 mb-1"><span class="text-[10px] text-gray-400 font-bold whitespace-nowrap">全体の音量</span><input type="range" id="masterVolSlider" min="1" max="100" step="1" value="50" oninput="setMasterVolNum(this.value)" class="flex-1 accent-mvCyan cursor-pointer"><span id="masterVolVal" class="text-[11px] text-mvCyan font-bold whitespace-nowrap">50</span></div>
 <div id="mixerPanelBody" class="bg-gray-950 p-2 rounded-xl border border-gray-800 grid grid-cols-2 gap-x-3 gap-y-1 text-[10px]">
 <div class="space-y-0"><div class="flex justify-between text-gray-400"><span>ピアノ</span><strong id="vol-piano" class="text-white">2.5</strong></div><input type="range" min="0" max="3" step="0.1" value="2.5" oninput="changeTrackVolume('piano', this.value)" class="w-full accent-mvAccent"></div>
 <div class="space-y-0"><div class="flex justify-between text-gray-400"><span>ボーカル</span><strong id="vol-vocal" class="text-white">2.5</strong></div><input type="range" min="0" max="3" step="0.1" value="2.5" oninput="changeTrackVolume('vocal', this.value)" class="w-full accent-mvPink"></div>
@@ -775,6 +776,32 @@ function toggleDrumKit() {
     try { getAudioContext(); playUltimateRealDrumSound('KICK', 1.0, audioCtx.currentTime, trackGains['drums'] || masterGain); } catch (e) {}
 }
 setTimeout(function(){ refreshElecToneBtns(); refreshDrumKitBtn(); }, 300);
+let masterVolNum = 50;
+try {
+    const savedMv = localStorage.getItem('BANDLAND_MASTER_VOL_V1');
+    if (savedMv === 'small') masterVolNum = 25;
+    else if (savedMv === 'big') masterVolNum = 78;
+    else if (savedMv === 'mid') masterVolNum = 50;
+    else if (savedMv != null && !isNaN(parseInt(savedMv))) masterVolNum = Math.max(1, Math.min(100, parseInt(savedMv)));
+} catch (e) {}
+function masterVolValue() { return masterVolNum * 0.018; }
+function setMasterVolNum(v) {
+    const n = parseInt(v);
+    if (isNaN(n)) return;
+    masterVolNum = Math.max(1, Math.min(100, n));
+    try { localStorage.setItem('BANDLAND_MASTER_VOL_V1', String(masterVolNum)); } catch (e) {}
+    const lb = document.getElementById('masterVolVal');
+    if (lb) lb.innerText = masterVolNum;
+    const sl = document.getElementById('masterVolSlider');
+    if (sl) sl.value = masterVolNum;
+    try { if (masterGain && audioCtx) masterGain.gain.setValueAtTime(masterVolValue(), audioCtx.currentTime); } catch (e) {}
+}
+setTimeout(function(){
+    const lb = document.getElementById('masterVolVal');
+    if (lb) lb.innerText = masterVolNum;
+    const sl = document.getElementById('masterVolSlider');
+    if (sl) sl.value = masterVolNum;
+}, 300);
 
 
 function setBassTone(t) {
@@ -2183,7 +2210,7 @@ const AudioContext = window.AudioContext || window.webkitAudioContext;
 audioCtx = new AudioContext();
 
 masterGain = audioCtx.createGain();
-masterGain.gain.setValueAtTime(0.9, audioCtx.currentTime);
+masterGain.gain.setValueAtTime((typeof masterVolValue === 'function') ? masterVolValue() : 0.9, audioCtx.currentTime);
 
 destStreamNode = audioCtx.createMediaStreamDestination();
 // 音割れ防止リミッター：重低音を足しても割れないように自動で抑える
