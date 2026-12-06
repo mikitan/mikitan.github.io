@@ -442,6 +442,9 @@
 <button onclick="aiComposeFromWish()" class="w-full bg-gray-900 border border-mvPink text-mvPink text-[11px] font-bold py-2 rounded-xl transition active:scale-95">🎼 要望からAI作曲（検索窓の言葉で）</button>
 <span class="text-[10px] text-mvAccent font-bold">コード記録（押した順に記録・最大50）:</span>
 <div id="freeChordSeq" class="text-[11px] text-mvYellow font-bold px-1">進行: （まだありません）</div>
+<div id="freeChordGrid" class="grid grid-cols-5 gap-1"></div>
+<span class="text-[10px] text-mvAccent font-bold">ドレミ鍵盤（押すとコードで直接記録）:</span>
+<div id="freeScalePad" class="grid grid-cols-8 gap-1"></div>
 <div class="flex space-x-1.5">
 <button onclick="playFreeChordSeq()" class="flex-1 bg-mvPink text-white text-[11px] font-bold py-2 rounded-xl transition active:scale-95">▶ 進行を再生</button>
 <button onclick="stopFreeChordSeq()" class="bg-gray-900 border border-gray-700 text-gray-200 text-[11px] font-bold px-3 py-2 rounded-xl transition active:scale-95">⏹ 停止</button>
@@ -505,14 +508,8 @@
 <button onclick="tapBassPad('B3')" class="bg-gray-900 border border-cyan-500/60 text-white text-[11px] py-2.5 rounded-lg font-bold transition active:scale-95">シ</button>
 <button onclick="tapBassPad('C4')" class="bg-gray-900 border border-cyan-500/60 text-white text-[11px] py-2.5 rounded-lg font-bold transition active:scale-95">ド↑</button>
 </div>
-</div>
 
-<!-- リズム手作り -->
-<div class="bg-mvCard border border-orange-400/50 rounded-2xl p-3 shadow-xl space-y-2">
-<div class="flex items-center justify-between">
-<span class="text-xs text-white font-bold">🥁 リズム手作り（1小節）</span>
-<span class="text-[9px] text-orange-300 font-mono">Rhythm Maker</span>
-</div>
+<p class="text-[10px] text-orange-200 font-bold">🥁 リズム手作り（1小節）</p>
 <p class="text-[9px] text-gray-400">マスをタップで音が入ります（1マスに1つの音）。連打や、速いシンバルだけ、も作れます。名前を付けて保存できます。</p>
 <div class="flex items-center justify-between bg-gray-900/60 border border-gray-800 rounded-lg px-2 py-1"><span class="text-[10px] text-gray-400 font-bold">速さ</span><button onclick="rhythmBpm(-10)" class="bg-gray-900 border border-gray-700 text-white text-[11px] px-3 py-1 rounded font-bold">－10</button><span id="rhythmBpmLabel" class="text-[11px] text-mvCyan font-bold">128 BPM</span><button onclick="rhythmBpm(10)" class="bg-gray-900 border border-gray-700 text-white text-[11px] px-3 py-1 rounded font-bold">＋10</button></div>
 <div id="rhythmGrid" class="space-y-1"></div>
@@ -531,7 +528,7 @@
 <span class="text-xs font-semibold text-gray-400">楽器 (各<span id="totalBarsLabel2">38</span>小節) タップで入力＋カット・長さ</span>
 <span id="activeTrackName" class="text-xs text-mvCyan font-bold">ピアノ</span>
 </div>
-<div id="trackFxAccordion" class="space-y-1"></div>
+<div id="trackFxAccordion" class="space-y-2"></div>
 </div>
 
 <div class="bg-gray-900/60 border border-mvAccent/50 p-3 rounded-xl space-y-2">
@@ -1953,27 +1950,35 @@ renderRhythmSaved();
 function renderTrackFxAccordion() {
     const box = document.getElementById('trackFxAccordion');
     if (!box) return;
-    box.innerHTML = TRACK_CUT_LIST.map(function(pair) {
+    let h = '<div class="grid grid-cols-4 gap-1">';
+    TRACK_CUT_LIST.forEach(function(pair) {
         const t = pair[0], nm = pair[1];
         const cut = !!trackCutState[t];
         const lv = (typeof trackLenOf === 'function') ? trackLenOf(t) : null;
         const open = (trackFxOpen === t);
-        let badge = '';
-        if (cut) badge += ' <span class="text-mvCyan">✂️ON</span>';
-        if (lv != null) badge += ' <span class="text-mvCyan">' + lv.toFixed(2) + '秒</span>';
-        if (typeof activeTrack !== 'undefined' && activeTrack === t) badge += ' <span class="text-mvPink">●入力中</span>';
-        let h = '<div class="border border-gray-800 rounded-lg overflow-hidden">';
-        h += '<button onclick="toggleTrackFx(\'' + t + '\')" class="w-full flex items-center justify-between bg-gray-900 px-2 py-2 text-[11px] font-bold text-gray-200"><span>' + nm + badge + '</span><span>' + (open ? '▲' : '▼') + '</span></button>';
-        if (open) {
-            h += '<div class="p-2 space-y-2 bg-black/30">';
-            h += '<button onclick="toggleTrackCut(\'' + t + '\')" class="' + (cut ? 'bg-mvCyan/25 border border-mvCyan text-mvCyan' : 'bg-gray-900 border border-gray-700 text-gray-300') + ' w-full text-[11px] py-2 rounded-lg font-bold transition active:scale-95">✂️ カット（短く切る）：' + (cut ? 'ON' : 'OFF') + '</button>';
-            h += '<div class="flex items-center gap-2"><span class="text-[10px] text-gray-400 whitespace-nowrap">音の長さ</span><input type="range" min="0.1" max="1.5" step="0.05" value="' + (lv == null ? 1.5 : lv) + '" oninput="onTrackLenSlider(\'' + t + '\', this.value)" onchange="renderTrackFxAccordion()" class="flex-1"><span id="trackFxLenVal-' + t + '" class="text-[11px] text-mvCyan font-bold whitespace-nowrap">' + (lv == null ? '1.50秒（標準）' : lv.toFixed(2) + '秒') + '</span></div>';
-            h += '<button onclick="resetTrackLenFx(\'' + t + '\')" class="w-full bg-gray-900 border border-gray-700 text-gray-300 text-[10px] py-1.5 rounded-lg font-bold transition active:scale-95">長さを標準（1.5秒）に戻す</button>';
-            h += '</div>';
-        }
+        const active = (typeof activeTrack !== 'undefined' && activeTrack === t);
+        let mark = '';
+        if (active) mark += ' <span class="text-mvPink">●</span>';
+        if (cut) mark += ' <span class="text-mvCyan">✂</span>';
+        if (lv != null) mark += ' <span class="text-mvCyan">' + lv.toFixed(1) + '</span>';
+        const cls = open ? 'bg-mvAccent/25 border-mvAccent text-white' : (active ? 'bg-gray-900 border-mvPink text-gray-100' : 'bg-gray-900 border-gray-800 text-gray-200');
+        h += '<button onclick="toggleTrackFx(\'' + t + '\')" class="' + cls + ' border px-1 py-1.5 rounded-lg text-[10px] font-bold transition active:scale-95">' + nm + mark + '</button>';
+    });
+    h += '</div>';
+    if (trackFxOpen) {
+        const t = trackFxOpen;
+        const pair = TRACK_CUT_LIST.find(function(p) { return p[0] === t; });
+        const nm = pair ? pair[1] : t;
+        const cut = !!trackCutState[t];
+        const lv = (typeof trackLenOf === 'function') ? trackLenOf(t) : null;
+        h += '<div class="border border-mvAccent/60 rounded-lg p-2 space-y-2 bg-black/30">';
+        h += '<div class="text-[11px] font-bold text-white">' + nm + ' の調整</div>';
+        h += '<button onclick="toggleTrackCut(\'' + t + '\')" class="' + (cut ? 'bg-mvCyan/25 border border-mvCyan text-mvCyan' : 'bg-gray-900 border border-gray-700 text-gray-300') + ' w-full text-[11px] py-2 rounded-lg font-bold transition active:scale-95">✂️ カット（短く切る）：' + (cut ? 'ON' : 'OFF') + '</button>';
+        h += '<div class="flex items-center gap-2"><span class="text-[10px] text-gray-400 whitespace-nowrap">音の長さ</span><input type="range" min="0.1" max="1.5" step="0.05" value="' + (lv == null ? 1.5 : lv) + '" oninput="onTrackLenSlider(\'' + t + '\', this.value)" onchange="renderTrackFxAccordion()" class="flex-1"><span id="trackFxLenVal-' + t + '" class="text-[11px] text-mvCyan font-bold whitespace-nowrap">' + (lv == null ? '1.50秒（標準）' : lv.toFixed(2) + '秒') + '</span></div>';
+        h += '<button onclick="resetTrackLenFx(\'' + t + '\')" class="w-full bg-gray-900 border border-gray-700 text-gray-300 text-[10px] py-1.5 rounded-lg font-bold transition active:scale-95">長さを標準（1.5秒）に戻す</button>';
         h += '</div>';
-        return h;
-    }).join('');
+    }
+    box.innerHTML = h;
 }
 /* 🎚️ 楽器別 音の長さ（アコーディオン内で調整） */
 let trackLenState = {};
@@ -3716,7 +3721,7 @@ return audioCtx;
             const info = document.getElementById('chordSearchInfo');
             if (info) info.textContent = name + ' の構成音: ' + chordDefinitions[name].join(' ');
             playChord(name);
-            if (freeChordSeq.length >= 50) { alert('最大50コードまでです'); } else { freeChordSeq.push(name); }
+            if (freeChordSeq.length >= 50) { alert('最大50コードまでです'); } else if (freeChordSeq[freeChordSeq.length - 1] !== name) { freeChordSeq.push(name); }
             renderFreeChordSeq();
         }
         function genBrightProg() {
@@ -3815,13 +3820,25 @@ return audioCtx;
                 box.appendChild(b);
             });
         }
+        let freeChordPlayIdx = -1;
         function renderFreeChordSeq() {
             const el = document.getElementById('freeChordSeq');
-            if (el) el.textContent = '進行: ' + (freeChordSeq.length ? freeChordSeq.map(freeEntryLabel).join(' → ') : '（まだありません）');
+            if (el) el.textContent = (freeChordPlayIdx >= 0 ? '▶ 再生中: ' : '進行: ') + (freeChordSeq.length ? freeChordSeq.map(function(c, i) { return (i === freeChordPlayIdx) ? '【' + freeEntryLabel(c) + '】' : freeEntryLabel(c); }).join(' → ') : '（まだありません）');
+            const grid = document.getElementById('freeChordGrid');
+            if (grid) {
+                grid.innerHTML = '';
+                freeChordSeq.forEach(function(c, i) {
+                    const d = document.createElement('div');
+                    d.className = 'text-center text-[10px] font-bold py-1.5 rounded-lg border ' + (i === freeChordPlayIdx ? 'bg-mvPink text-white border-mvPink' : 'bg-gray-900 text-mvYellow border-gray-800');
+                    d.textContent = freeEntryLabel(c);
+                    grid.appendChild(d);
+                });
+            }
         }
         function pushFreeChord(name) {
             playChord(name);
             if (freeChordSeq.length >= 50) { alert('最大50コードまでです'); return; }
+            if (freeChordSeq[freeChordSeq.length - 1] === name) { renderFreeChordSeq(); return; }
             freeChordSeq.push(name);
             renderFreeChordSeq();
         }
@@ -3829,6 +3846,7 @@ return audioCtx;
 function pushFreeNote(note) {
 playSoundWithExpression('piano', { note: note, duration: currentNoteDuration, velocity: 0.9});
 if (freeChordSeq.length >= 50) { alert('最大50までです'); return;}
+if (freeChordSeq[freeChordSeq.length - 1] === note) { renderFreeChordSeq(); return; }
 freeChordSeq.push(note);
 renderFreeChordSeq();
 }
@@ -3841,13 +3859,13 @@ function renderFreeScalePad() {
 const box = document.getElementById('freeScalePad');
 if (!box) return;
 box.innerHTML = '';
-const notes = ['C4','D4','E4','F4','G4','A4','B4','C5'];
+const notes = ['C','D','E','F','G','A','B','C'];
 const labels = ['ド','レ','ミ','ファ','ソ','ラ','シ','ド'];
 notes.forEach(function(n, i) {
 const b = document.createElement('button');
 b.className = 'key-btn bg-gray-900 border-gray-800 hover:border-mvAccent border text-white py-2 rounded-lg text-[10px] font-bold';
-b.textContent = labels[i];
-b.onclick = function() { pushFreeNote(n);};
+b.textContent = labels[i] + ' ' + n;
+b.onclick = function() { pushFreeChord(n); };
 box.appendChild(b);
 });
 }
@@ -3864,8 +3882,8 @@ box.appendChild(b);
             const tick = function() {
                 const name = freeChordSeq[freeChordIdx % freeChordSeq.length];
                 playSoundWithExpression('piano', { note: name, duration: currentNoteDuration, velocity: 0.9, style: currentChordStyle });
-                const el = document.getElementById('freeChordSeq');
-                if (el) el.textContent = '▶ 再生中: ' + freeChordSeq.map(function(c, i) { return (i === (freeChordIdx % freeChordSeq.length)) ? '【' + c + '】' : c; }).join(' → ');
+                freeChordPlayIdx = freeChordIdx % freeChordSeq.length;
+                renderFreeChordSeq();
                 freeChordIdx++;
             };
             tick();
@@ -3873,6 +3891,7 @@ box.appendChild(b);
         }
         function stopFreeChordSeq() {
             if (freeChordTimer) { clearInterval(freeChordTimer); freeChordTimer = null; }
+            freeChordPlayIdx = -1;
             renderFreeChordSeq();
         }
         function applyFreeChordSeq() {
@@ -5322,4 +5341,3 @@ window.addEventListener('load', function() { setTimeout(refreshRecLibrary, 400);
     </script>
 </body>
 </html>
-
