@@ -462,6 +462,24 @@
 </div>
 
 
+<div class="bg-gray-900/60 border border-mvYellow/50 p-3 rounded-xl space-y-2">
+<div class="flex items-center justify-between">
+<span class="text-xs text-white font-bold">🎵 AI調整・仕上げ</span>
+<span class="text-[9px] text-mvYellow font-mono">AI Adjust</span>
+</div>
+<button onclick="aiAdjustMelody(false)" class="w-full bg-gradient-to-r from-mvCyan to-blue-600 text-white text-xs py-2.5 rounded-lg font-bold shadow-md transition active:scale-95">🎵 AIメロディ調整（今の楽器）</button>
+<button onclick="aiAdjustMelody(true)" class="w-full bg-gradient-to-r from-amber-500 to-mvPink text-white text-xs py-2.5 rounded-lg font-bold shadow-md transition active:scale-95">✨ AI仕上げ・全体調整（最高級）</button>
+<p class="text-[9px] text-gray-500">手作りメロディはそのままに、コードに合わない音だけを直し、強弱を整えます。全体調整は全楽器の音の直しと音量バランスまで行います。</p>
+</div>
+<div class="bg-gray-900/60 border border-mvPink/50 p-3 rounded-xl space-y-2">
+<div class="flex items-center justify-between">
+<span class="text-xs text-white font-bold">🏆 Muse得点</span>
+<span class="text-[9px] text-mvPink font-mono">Muse Score</span>
+</div>
+<button onclick="showMuseScore()" class="w-full bg-gradient-to-r from-mvPink to-mvAccent text-white text-xs py-2.5 rounded-lg font-bold shadow-md transition active:scale-95">🏆 今の曲の得点を見る</button>
+<div id="museScoreResult" class="hidden text-center space-y-1"></div>
+<p class="text-[9px] text-gray-500">今の曲を「売れる・記憶に残る・歌える」で採点します。</p>
+</div>
 <button onclick="clearCurrentTrack()" class="w-full bg-gray-900 border border-red-500/60 text-red-400 text-[11px] py-2 rounded-lg font-bold transition active:scale-95">🗑 今の楽器を全消し（1小節目から全部）</button>
 <div class="bg-gray-900/60 border border-orange-400/50 p-3 rounded-xl space-y-2">
 <div class="flex items-center justify-between">
@@ -4583,6 +4601,139 @@ function insertEmptyIntroBars(barsCount) {
             stopMelCandPreview();
             const panel = document.getElementById('melCandPanel');
             if (panel) panel.classList.add('hidden');
+        }
+
+
+
+        /* 🏆 Muse得点：今の曲を採点 */
+        function showMuseScore() {
+            const MEL = ['piano', 'electric', 'acoustic', 'violin', 'flute', 'harmonica', 'trumpet', 'trombone', 'xylophone', 'bell', 'synth', 'electone'];
+            let filledCells = 0, totalCells = 0, tracksUsed = 0;
+            Object.keys(tracksData).forEach(function(t) {
+                let used = false;
+                (tracksData[t] || []).forEach(function(bar) {
+                    (bar || []).forEach(function(c) { totalCells++; if (c) { filledCells++; used = true; } });
+                });
+                if (used) tracksUsed++;
+            });
+            const fillRatio = totalCells ? filledCells / totalCells : 0;
+            /* melody analysis on the first melodic track with notes */
+            let melNotes = [], melBars = [];
+            for (let i = 0; i < MEL.length; i++) {
+                const t = MEL[i];
+                if (!tracksData[t]) continue;
+                let cnt = 0;
+                tracksData[t].forEach(function(bar) { (bar || []).forEach(function(c) { if (c && c.note) cnt++; }); });
+                if (cnt > 0) {
+                    tracksData[t].forEach(function(bar) {
+                        const ns = [];
+                        (bar || []).forEach(function(c) { if (c && c.note) { ns.push(c.note); melNotes.push(c.note); } });
+                        melBars.push(ns.join(','));
+                    });
+                    break;
+                }
+            }
+            let inRange = 0;
+            melNotes.forEach(function(n) { const p = (typeof aiParseNote === 'function') ? aiParseNote(n) : null; if (p && p.midi >= 48 && p.midi <= 84) inRange++; });
+            const rangeRatio = melNotes.length ? inRange / melNotes.length : 0;
+            const perBar = totalBars ? melNotes.length / totalBars : 0;
+            let densityScore = 0;
+            if (perBar >= 2 && perBar <= 9) densityScore = 1; else if (perBar > 0 && perBar <= 14) densityScore = 0.6;
+            const seen = {}, repCount = {};
+            melBars.forEach(function(k) { if (k) repCount[k] = (repCount[k] || 0) + 1; });
+            let repeated = 0;
+            Object.keys(repCount).forEach(function(k) { if (repCount[k] >= 2) repeated += repCount[k]; });
+            const repRatio = melBars.length ? repeated / melBars.length : 0;
+            const hasBassDrums = (function() {
+                let b = false, d = false;
+                ['bass'].forEach(function(t) { (tracksData[t] || []).forEach(function(bar) { (bar || []).forEach(function(c) { if (c) b = true; }); }); });
+                (tracksData['drums'] || []).forEach(function(bar) { (bar || []).forEach(function(c) { if (c) d = true; }); });
+                return (b ? 1 : 0) + (d ? 1 : 0);
+            })();
+            const clamp = function(x) { return Math.max(40, Math.min(98, Math.round(x))); };
+            const sell = clamp(55 + tracksUsed * 3 + fillRatio * 60 + hasBassDrums * 6);
+            const memo = clamp(50 + repRatio * 55 + (melNotes.length > 0 ? 12 : 0) + densityScore * 10);
+            const sing = clamp(48 + rangeRatio * 34 + densityScore * 22);
+            const total = Math.round((sell + memo + sing) / 3);
+            const el = document.getElementById('museScoreResult');
+            if (el) {
+                el.innerHTML = '<div class="text-4xl font-black text-mvYellow">' + total + '点</div>'
+                    + '<div class="text-[11px] text-gray-300">売れる ' + sell + ' ／ 記憶に残る ' + memo + ' ／ 歌える ' + sing + '</div>'
+                    + '<div class="text-[10px] text-gray-500">使っている楽器 ' + tracksUsed + ' ／ メロディ音数 ' + melNotes.length + '</div>';
+                el.classList.remove('hidden');
+            }
+        }
+
+        /* 🎵 AI調整：手作りメロディを保ち、コードに合わない音だけ直す */
+        const AI_PC = { 'C': 0, 'C#': 1, 'Db': 1, 'D': 2, 'D#': 3, 'Eb': 3, 'E': 4, 'F': 5, 'F#': 6, 'Gb': 6, 'G': 7, 'G#': 8, 'Ab': 8, 'A': 9, 'A#': 10, 'Bb': 10, 'B': 11 };
+        const AI_PC_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+        function aiParseNote(n) {
+            const m = /^([A-G][#b]?)(-?\d)$/.exec(n || '');
+            if (!m) return null;
+            return { pc: AI_PC[m[1]], oct: parseInt(m[2]), midi: (parseInt(m[2]) + 1) * 12 + AI_PC[m[1]] };
+        }
+        function aiSnapCell(cell, toneMidis) {
+            const p = aiParseNote(cell.note);
+            if (!p) return 0;
+            let best = null, bestDist = 999;
+            toneMidis.forEach(function(tm) {
+                for (let o = -1; o <= 1; o++) {
+                    const cand = tm + o * 12;
+                    const d = Math.abs(cand - p.midi);
+                    if (d < bestDist) { bestDist = d; best = cand; }
+                }
+            });
+            if (best === null || best === p.midi) return 0;
+            const oct = Math.floor(best / 12) - 1;
+            cell.note = AI_PC_NAMES[best % 12] + oct;
+            return 1;
+        }
+        function aiAdjustTrackNotes(track, conf) {
+            let changed = 0;
+            for (let b = 0; b < totalBars; b++) {
+                const chord = conf.prog[b % conf.prog.length];
+                const tones = chordDefinitions[chord] || ['C4', 'E4', 'G4'];
+                const toneMidis = [];
+                tones.forEach(function(t) { const tp = aiParseNote(t); if (tp) toneMidis.push(tp.midi); });
+                if (!toneMidis.length) continue;
+                const tonePCs = {};
+                toneMidis.forEach(function(tm) { tonePCs[tm % 12] = true; });
+                const bar = tracksData[track][b] || [];
+                bar.forEach(function(cell, s) {
+                    if (!cell || !cell.note) return;
+                    const p = aiParseNote(cell.note);
+                    if (!p) return;
+                    if (!tonePCs[p.midi % 12]) changed += aiSnapCell(cell, toneMidis);
+                    cell.velocity = (s % 8 === 0) ? 1.0 : Math.max(0.7, Math.min(0.95, cell.velocity || 0.85));
+                });
+            }
+            return changed;
+        }
+        function aiAdjustMelody(all) {
+            getAudioContext();
+            pushUndo();
+            const conf = GENRE_CONF[currentGenre] || GENRE_CONF['popping'];
+            const targets = all ? Object.keys(tracksData) : [activeTrack];
+            let changed = 0, done = 0;
+            targets.forEach(function(t) {
+                if (DRUM_TYPE_TRACKS.indexOf(t) >= 0 || t === 'vocal' || t === 'fx') return;
+                changed += aiAdjustTrackNotes(t, conf);
+                done++;
+            });
+            if (all) {
+                const BAL = { piano: 2.2, acoustic: 1.8, electric: 1.8, violin: 2.0, trumpet: 2.2, bass: 2.3, drums: 1.8, tambourine: 1.2, sleighbell: 1.2, castanet: 1.0, flute: 2.0, djembe: 1.4, bell: 1.5, synth: 1.8, electone: 2.0, trombone: 2.0, tuba: 2.0, harmonica: 2.0, elecburn: 1.8, dora: 1.5 };
+                Object.keys(BAL).forEach(function(t) {
+                    if (typeof changeTrackVolume === 'function' && document.getElementById('vol-' + t)) {
+                        changeTrackVolume(t, BAL[t]);
+                        document.querySelectorAll('input[type="range"]').forEach(function(inp) {
+                            const oc = inp.getAttribute('oninput') || '';
+                            if (oc.indexOf("'" + t + "'") >= 0) inp.value = BAL[t];
+                        });
+                    }
+                });
+            }
+            renderStepGrid();
+            alert(all ? ('✨ 全体調整しました（音の直し ' + changed + ' か所＋音量バランス）') : ('🎵 調整しました（音の直し ' + changed + ' か所）'));
         }
 
         /* 🎛 楽器別パターン20：今の楽器に型を入れる（ジャンルのコード進行に沿う） */
