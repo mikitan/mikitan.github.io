@@ -474,6 +474,11 @@
 </button>
 </div>
 <button onclick="clearCurrentTrack()" class="w-full bg-gray-900 border border-red-500/60 text-red-400 text-[11px] py-2 rounded-lg font-bold transition active:scale-95">🗑 今の楽器を全消し（1小節目から全部）</button>
+<div id="melCandPanel" class="hidden bg-gray-900/60 border border-mvCyan/60 p-3 rounded-xl space-y-2">
+<div class="text-xs text-white font-bold">🎵 メロディ候補（聞いて選んでください）</div>
+<div id="melCandRows" class="space-y-1"></div>
+<button onclick="closeMelCand()" class="w-full bg-gray-900 border border-gray-700 text-gray-300 text-[11px] py-1.5 rounded-lg font-bold transition active:scale-95">やめる（今のまま）</button>
+</div>
 
 <div class="bg-gray-900/60 border border-orange-400/50 p-3 rounded-xl space-y-2">
 <div class="flex items-center justify-between">
@@ -4468,17 +4473,16 @@ function insertEmptyIntroBars(barsCount) {
             }
             renderStepGrid();
         }
-        function generateCurrentTrackAIMelody() {
-            pushUndo();
+        let aiVariant = 0;
+        function buildTrackAIInternal() {
             const conf = GENRE_CONF[currentGenre] || GENRE_CONF['popping'];
             const isDrumTrack = (activeTrack === 'drums' || activeTrack === 'tambourine' || activeTrack === 'fx' || activeTrack === 'sleighbell');
             if (activeTrack === 'bass') {
                 const roots = conf.bass;
                 for (let b = 0; b < totalBars; b++) {
-                    tracksData['bass'][b] = buildBassBar(roots[b % roots.length], roots[(b + 1) % roots.length], conf.light, b);
+                    tracksData['bass'][b] = buildBassBar(roots[(b + aiVariant) % roots.length], roots[(b + 1 + aiVariant) % roots.length], conf.light, b + aiVariant);
                 }
                 renderStepGrid();
-                alert("✨ AI作曲しました！（ベース・重低音）");
                 return;
             }
             if (isDrumTrack) {
@@ -4486,12 +4490,11 @@ function insertEmptyIntroBars(barsCount) {
                 for (let b = 0; b < totalBars; b++) {
                     let barSteps = new Array(currentStepsPerBar).fill(null);
                     for (let s = 0; s < currentStepsPerBar; s += 2) {
-                        barSteps[s] = { note: (activeTrack === 'drums') ? drumPattern[((s / 2) + b) % drumPattern.length] : 'HH', duration: 0.15, velocity: 0.9 };
+                        barSteps[s] = { note: (activeTrack === 'drums') ? drumPattern[((s / 2) + b + aiVariant * 3) % drumPattern.length] : 'HH', duration: 0.15, velocity: 0.9 };
                     }
                     tracksData[activeTrack][b] = barSteps;
                 }
                 renderStepGrid();
-                alert("✨ AI作曲しました！（" + conf.label + "のリズム）");
                 return;
             }
             const RHYTHMS = conf.rhythms || (conf.light
@@ -4501,20 +4504,102 @@ function insertEmptyIntroBars(barsCount) {
             for (let b = 0; b < totalBars; b++) {
                 const chord = conf.prog[b % conf.prog.length];
                 const tones = chordDefinitions[chord] || ['C4', 'E4', 'G4'];
-                const rhythm = RHYTHMS[b % RHYTHMS.length];
+                const rhythm = RHYTHMS[(b + aiVariant * 2) % RHYTHMS.length];
                 let barSteps = new Array(currentStepsPerBar).fill(null);
                 rhythm.forEach(function(s, i) {
                     if (s >= currentStepsPerBar) return;
                     let note;
-                    if (s === 0 && i === 0 && b % 2 === 0) note = chord;
+                    if (aiVariant === 1) note = tones[i % tones.length];
+                    else if (aiVariant === 2) note = (i === rhythm.length - 1) ? tones[0] : chord;
+                    else if (s === 0 && i === 0 && b % 2 === 0) note = chord;
                     else if ((b % 4 === 3) && i === rhythm.length - 1) note = tones[0];
-                    else note = tones[PICK[(i + b) % PICK.length] % tones.length];
+                    else { note = tones[PICK[(i + b + aiVariant) % PICK.length] % tones.length];
+                        if (aiVariant === 3 && /^[A-G]#?[0-9]$/.test(note) && Math.random() < 0.4) { note = note.replace(/([0-9])$/, function(d) { return String(Math.min(6, parseInt(d) + 1)); }); } }
                     barSteps[s] = { note: note, duration: currentNoteDuration, velocity: (s % 8 === 0) ? 1.0 : 0.85 };
                 });
+                if (aiVariant === 3) {
+                    const empties = [];
+                    barSteps.forEach(function(c, si) { if (!c) empties.push(si); });
+                    if (empties.length) { const si = empties[Math.floor(Math.random() * empties.length)]; barSteps[si] = { note: tones[Math.floor(Math.random() * tones.length)], duration: currentNoteDuration, velocity: 0.8 }; }
+                }
                 tracksData[activeTrack][b] = barSteps;
             }
             renderStepGrid();
-            alert("✨ AI作曲しました！（" + (trackNamesMap[activeTrack] || activeTrack) + "・" + conf.label + "）");
+        }
+
+        /* 🎵 候補を3つ作って、聞いて選んで仕上げる */
+        let melCandList = [];
+        let melCandTrack = null;
+        let melCandTimer = null;
+        let melCandPlaying = -1;
+        function deepCopyBars(x) { return JSON.parse(JSON.stringify(x)); }
+        function generateCurrentTrackAIMelody() {
+            getAudioContext();
+            melCandTrack = activeTrack;
+            const snapshot = deepCopyBars(tracksData[activeTrack]);
+            melCandList = [];
+            for (let v = 0; v < 4; v++) {
+                aiVariant = v;
+                buildTrackAIInternal();
+                melCandList.push(deepCopyBars(tracksData[activeTrack]));
+            }
+            aiVariant = 0;
+            tracksData[activeTrack] = snapshot;
+            renderStepGrid();
+            const panel = document.getElementById('melCandPanel');
+            const rows = document.getElementById('melCandRows');
+            if (panel && rows) {
+                const candNames = ['基準', 'アルペジオ', 'コード刻み', 'ランダム'];
+                let h = '';
+                for (let i = 0; i < 4; i++) {
+                    h += '<div class="flex gap-1"><span class="text-[11px] text-white font-bold self-center w-20">候補' + (i + 1) + ' ' + candNames[i] + '</span>'
+                        + '<button onclick="previewMelCand(' + i + ')" class="flex-1 bg-gray-900 border border-mvCyan text-mvCyan text-[11px] py-2 rounded-lg font-bold transition active:scale-95">▶ 聞く</button>'
+                        + '<button onclick="applyMelCand(' + i + ')" class="flex-1 bg-gradient-to-r from-mvAccent to-mvPink text-white text-[11px] py-2 rounded-lg font-bold transition active:scale-95">これにする</button></div>';
+                }
+                rows.innerHTML = h;
+                panel.classList.remove('hidden');
+                panel.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+        }
+        function stopMelCandPreview() {
+            if (melCandTimer) { clearInterval(melCandTimer); melCandTimer = null; }
+            melCandPlaying = -1;
+        }
+        function previewMelCand(idx) {
+            if (melCandPlaying === idx) { stopMelCandPreview(); return; }
+            stopMelCandPreview();
+            getAudioContext();
+            const cand = melCandList[idx];
+            if (!cand) return;
+            melCandPlaying = idx;
+            const barsToPlay = Math.min(4, totalBars);
+            const totalSteps = barsToPlay * currentStepsPerBar;
+            let pos = 0;
+            const stepMs = (60 / currentBpm) / 4 * 1000;
+            melCandTimer = setInterval(function() {
+                if (pos >= totalSteps) { stopMelCandPreview(); return; }
+                const b = Math.floor(pos / currentStepsPerBar);
+                const s = pos % currentStepsPerBar;
+                const cell = cand[b] && cand[b][s];
+                if (cell) { try { playSoundWithExpression(melCandTrack, cell); } catch (e) {} }
+                pos++;
+            }, stepMs);
+        }
+        function applyMelCand(idx) {
+            stopMelCandPreview();
+            const cand = melCandList[idx];
+            if (!cand) return;
+            pushUndo();
+            tracksData[melCandTrack] = deepCopyBars(cand);
+            if (activeTrack !== melCandTrack) switchTrack(melCandTrack);
+            renderStepGrid();
+            closeMelCand();
+            alert('✨ 候補' + (idx + 1) + 'で仕上げました');
+        }
+        function closeMelCand() {
+            stopMelCandPreview();
+            const panel = document.getElementById('melCandPanel');
+            if (panel) panel.classList.add('hidden');
         }
 
         /* 🎛 楽器別パターン20：今の楽器に型を入れる（ジャンルのコード進行に沿う） */
