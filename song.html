@@ -437,8 +437,9 @@
 <div id="freeChordGrid" class="grid grid-cols-5 gap-1"></div>
 <span class="text-[10px] text-mvAccent font-bold">ドレミ鍵盤（押すとコードで直接記録）:</span>
 <div id="freeScalePad" class="grid grid-cols-8 gap-1"></div>
+<div class="flex items-center gap-1"><span class="text-[10px] text-gray-400 font-bold whitespace-nowrap">連打</span><div id="freeStrumRow" class="grid grid-cols-8 gap-1 flex-1"></div></div>
 <div class="grid grid-cols-3 gap-1">
-<button onclick="playFreeChordSeq()" class="bg-mvPink text-white text-[11px] font-bold py-1.5 rounded-lg whitespace-nowrap transition active:scale-95">▶ 再生</button>
+<button onclick="playFreeChordSeq(1)" class="bg-mvPink text-white text-[11px] font-bold py-1.5 rounded-lg whitespace-nowrap transition active:scale-95">▶ 1回</button><button onclick="playFreeChordSeq(3)" class="bg-gray-900 border border-mvPink text-mvPink text-[11px] font-bold py-1.5 rounded-lg whitespace-nowrap transition active:scale-95">▶ 3回</button>
 <button onclick="stopFreeChordSeq()" class="bg-gray-900 border border-gray-700 text-gray-200 text-[11px] font-bold py-1.5 rounded-lg whitespace-nowrap transition active:scale-95">⏹ 停止</button>
 <button onclick="popFreeChord()" class="bg-gray-900 border border-gray-700 text-mvYellow text-[11px] font-bold py-1.5 rounded-lg whitespace-nowrap transition active:scale-95">↩ 1つ消す</button>
 </div>
@@ -734,7 +735,7 @@ electric: 1.6, violin: 2.5, trumpet: 2.7, drums: 1.8, tambourine: 2.4, bell: 2.5
 
 let fxState = { reverb: false, delay: false, lowpass: false, highpass: false};
 let masterFxNodes = null;
-let currentGenre = 'bright';
+let currentGenre = 'micvictory';
 let bassSubOn = true;
 let bassTone = 'deep';
 let elecTone = 'real';
@@ -1826,6 +1827,7 @@ const GENRE_CONF = {
     reggae:      { label: 'Reggae', prog: ['Am', 'G', 'Am', 'G'], bass: ['A3', 'G3', 'A3', 'G3'], pool: ['Am', 'G', 'A4', 'E4', 'G4', 'D4'], light: true, bpm: 74, rhythms: [[2, 6, 10, 14], [2, 10], [2, 6, 11, 14], [6, 14]], pick: [1, 2, 1, 2], drumPat: ['HH', 'HH', 'KICK', 'HH', 'HH', 'HH', 'SNARE', 'HH'] },
     brand:       { label: 'MICVICTORY BRAND', prog: ['Am', 'Am', 'F', 'G', 'Am', 'Am', 'Dm', 'Em'], bass: ['A3', 'A3', 'F3', 'G3', 'A3', 'A3', 'D3', 'E3'], pool: ['Am', 'Am7', 'Dm', 'E7', 'A4', 'E4', 'G4', 'D4'], light: false, bpm: 116, rhythms: [[0, 3, 8, 11, 16], [0, 1, 2, 9, 10, 11], [0, 2, 4, 8, 10, 12], [0, 4, 8, 10, 12, 16]], pick: [0, 2, 1, 2], drumPat: ['KICK', 'HH', 'KICK', 'SNARE', 'HH', 'KICK', 'HH', 'SNARE'] },
     dance:       { label: 'Dance（ディスコ）', prog: ['Am', 'F', 'C', 'G'], bass: ['A3', 'F3', 'C3', 'G3'], pool: ['Am', 'F', 'C', 'G', 'A4', 'G4', 'E4'], light: false, bpm: 120, rhythms: [[0, 4, 8, 12], [0, 2, 4, 6, 8, 10, 12, 14], [0, 4, 9, 12], [0, 2, 8, 10, 16]], pick: [2, 2, 1, 0], drumPat: ['KICK', 'HH', 'KICK', 'HH', 'KICK', 'HH', 'KICK', 'HH'] },
+    micvictory:  { label: 'MIC VICTORY（アコギ土台）', prog: ['C', 'G', 'F', 'G'], bass: ['C3', 'G3', 'F3', 'G3'], pool: ['C', 'G', 'F', 'FM7', 'C4', 'E4', 'G4', 'A4'], light: true, bpm: 108, rhythms: [[0, 4, 8, 12], [0, 8], [0, 4, 9, 12], [0, 6, 8, 14]], pick: [0, 1, 2, 1], drumPat: ['KICK', 'HH', 'HH', 'KICK', 'HH', 'HH', 'SNARE', 'HH'] },
     bright:      { label: 'Bright Dance（明るく踊れる）', prog: ['C', 'G', 'F', 'G', 'C', 'G', 'F', 'G'], bass: ['C3', 'G3', 'F3', 'G3', 'C3', 'G3', 'F3', 'G3'], pool: ['C', 'G', 'F', 'FM7', 'C4', 'E4', 'G4', 'A4'], light: true, bpm: 150, rhythms: [[0, 4, 8, 12], [0, 2, 4, 6, 8, 10, 12, 14], [0, 4, 9, 12], [0, 2, 8, 10, 16]], pick: [0, 1, 2, 1], drumPat: ['KICK', 'HH', 'KICK', 'HH', 'KICK', 'HH', 'KICK', 'HH'] }
 };
 function setGenre(g, withTempo) {
@@ -4104,14 +4106,35 @@ box.appendChild(b);
             freeChordSeq = [];
             renderFreeChordSeq();
         }
-        function playFreeChordSeq() {
+        let freeStrumCount = 1;
+        try { freeStrumCount = Math.max(1, Math.min(8, parseInt(localStorage.getItem('BANDLAND_STRUM_V1') || '1'))); } catch (e) {}
+        function renderFreeStrumRow() {
+            const row = document.getElementById('freeStrumRow');
+            if (!row) return;
+            let h = '';
+            for (let n = 1; n <= 8; n++) {
+                h += '<button onclick="setFreeStrum(' + n + ')" class="text-[11px] font-bold py-1.5 rounded-lg border transition active:scale-95 ' + (n === freeStrumCount ? 'bg-mvCyan text-white border-mvCyan' : 'bg-gray-900 text-gray-300 border-gray-700') + '">' + n + '</button>';
+            }
+            row.innerHTML = h;
+        }
+        function setFreeStrum(n) {
+            freeStrumCount = n;
+            try { localStorage.setItem('BANDLAND_STRUM_V1', String(n)); } catch (e) {}
+            renderFreeStrumRow();
+        }
+        function playFreeChordSeq(times) {
             if (!freeChordSeq.length) { alert('先にコードを押して進行を作ってください'); return; }
             stopFreeChordSeq();
             freeChordIdx = 0;
+            const totalPlays = freeChordSeq.length * (times || 1);
             const barMs = (60 / currentBpm) * 4 * 1000;
             const tick = function() {
+                if (freeChordIdx >= totalPlays) { stopFreeChordSeq(); return; }
                 const name = freeChordSeq[freeChordIdx % freeChordSeq.length];
-                playSoundWithExpression('piano', { note: name, duration: currentNoteDuration, velocity: 0.9, style: currentChordStyle });
+                const strumTrack = (DRUM_TYPE_TRACKS.indexOf(activeTrack) >= 0 || activeTrack === 'vocal' || activeTrack === 'fx') ? 'piano' : activeTrack;
+                for (let si = 0; si < freeStrumCount; si++) {
+                    setTimeout(function() { playSoundWithExpression(strumTrack, { note: name, duration: currentNoteDuration, velocity: 0.9, style: currentChordStyle }); }, si * 90);
+                }
                 freeChordPlayIdx = freeChordIdx % freeChordSeq.length;
                 renderFreeChordSeq();
                 freeChordIdx++;
@@ -4135,6 +4158,7 @@ box.appendChild(b);
             alert('🎸 自由コード進行を「' + target + '」の全小節の頭に入れました。');
         }
         renderFreeChordPad();
+        renderFreeStrumRow();
  renderFreeScalePad();
 
 let elecFreeSeq = [];
