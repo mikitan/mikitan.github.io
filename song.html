@@ -438,8 +438,9 @@
 <span class="text-[10px] text-mvAccent font-bold">ドレミ鍵盤（押すとコードで直接記録）:</span>
 <div id="freeScalePad" class="grid grid-cols-8 gap-1"></div>
 <div class="flex items-center gap-1"><span class="text-[10px] text-gray-400 font-bold whitespace-nowrap">連打</span><div id="freeStrumRow" class="grid grid-cols-8 gap-1 flex-1"></div></div>
+<div class="flex items-center gap-1"><span class="text-[10px] text-gray-400 font-bold whitespace-nowrap">速さ</span><div class="grid grid-cols-3 gap-1 flex-1"><button onclick="setFreeSpeed(1.5)" id="fspd-slow" class="bg-gray-900 border border-gray-700 text-gray-300 text-[11px] py-1.5 rounded-lg font-bold transition active:scale-95">遅</button><button onclick="setFreeSpeed(1.0)" id="fspd-mid" class="bg-gray-900 border border-gray-700 text-gray-300 text-[11px] py-1.5 rounded-lg font-bold transition active:scale-95">中</button><button onclick="setFreeSpeed(0.6)" id="fspd-fast" class="bg-gray-900 border border-gray-700 text-gray-300 text-[11px] py-1.5 rounded-lg font-bold transition active:scale-95">速</button></div></div>
 <div class="grid grid-cols-3 gap-1">
-<button onclick="playFreeChordSeq(1)" class="bg-mvPink text-white text-[11px] font-bold py-1.5 rounded-lg whitespace-nowrap transition active:scale-95">▶ 1回</button><button onclick="playFreeChordSeq(3)" class="bg-gray-900 border border-mvPink text-mvPink text-[11px] font-bold py-1.5 rounded-lg whitespace-nowrap transition active:scale-95">▶ 3回</button>
+<button onclick="playFreeChordSeq()" class="bg-mvPink text-white text-[11px] font-bold py-1.5 rounded-lg whitespace-nowrap transition active:scale-95">▶ 再生</button>
 <button onclick="stopFreeChordSeq()" class="bg-gray-900 border border-gray-700 text-gray-200 text-[11px] font-bold py-1.5 rounded-lg whitespace-nowrap transition active:scale-95">⏹ 停止</button>
 <button onclick="popFreeChord()" class="bg-gray-900 border border-gray-700 text-mvYellow text-[11px] font-bold py-1.5 rounded-lg whitespace-nowrap transition active:scale-95">↩ 1つ消す</button>
 </div>
@@ -4121,15 +4122,30 @@ box.appendChild(b);
             freeStrumCount = n;
             try { localStorage.setItem('BANDLAND_STRUM_V1', String(n)); } catch (e) {}
             renderFreeStrumRow();
+        renderFreeSpeedRow();
         }
-        function playFreeChordSeq(times) {
+        let freePlaySpeed = 1.0;
+        try { freePlaySpeed = parseFloat(localStorage.getItem('BANDLAND_CHORD_SPEED_V1') || '1.0') || 1.0; } catch (e) {}
+        function renderFreeSpeedRow() {
+            [['fspd-slow', 1.5], ['fspd-mid', 1.0], ['fspd-fast', 0.6]].forEach(function(pair) {
+                const el = document.getElementById(pair[0]);
+                if (!el) return;
+                const on = Math.abs(freePlaySpeed - pair[1]) < 0.01;
+                el.className = 'text-[11px] py-1.5 rounded-lg font-bold border transition active:scale-95 ' + (on ? 'bg-mvCyan text-white border-mvCyan' : 'bg-gray-900 text-gray-300 border-gray-700');
+            });
+        }
+        function setFreeSpeed(v) {
+            freePlaySpeed = v;
+            try { localStorage.setItem('BANDLAND_CHORD_SPEED_V1', String(v)); } catch (e) {}
+            renderFreeSpeedRow();
+            if (freeChordTimer) { playFreeChordSeq(); }
+        }
+        function playFreeChordSeq() {
             if (!freeChordSeq.length) { alert('先にコードを押して進行を作ってください'); return; }
             stopFreeChordSeq();
             freeChordIdx = 0;
-            const totalPlays = freeChordSeq.length * (times || 1);
-            const barMs = (60 / currentBpm) * 4 * 1000;
+            const barMs = (60 / currentBpm) * 4 * 1000 * freePlaySpeed;
             const tick = function() {
-                if (freeChordIdx >= totalPlays) { stopFreeChordSeq(); return; }
                 const name = freeChordSeq[freeChordIdx % freeChordSeq.length];
                 const strumTrack = (DRUM_TYPE_TRACKS.indexOf(activeTrack) >= 0 || activeTrack === 'vocal' || activeTrack === 'fx') ? 'piano' : activeTrack;
                 for (let si = 0; si < freeStrumCount; si++) {
@@ -4159,6 +4175,7 @@ box.appendChild(b);
         }
         renderFreeChordPad();
         renderFreeStrumRow();
+        renderFreeSpeedRow();
  renderFreeScalePad();
 
 let elecFreeSeq = [];
@@ -5682,29 +5699,32 @@ window.addEventListener('load', function() { setTimeout(refreshRecLibrary, 400);
                 alert("まず鍵盤でメロディを弾いてください。\n録音モードONで弾くと、グリッドに記憶されます。");
                 return;
             }
-            if (!confirm("AI仕上げをします。\nメロディ（" + (trackNamesMap[mel] || mel) + "）はそのまま残ります。\nアコースティックに弾き語り、最後の4小節に盛り上げハーモニーが入ります。よろしいですか？")) return;
+            if (!confirm("AI仕上げをします。\nメロディ（" + (trackNamesMap[mel] || mel) + "）はそのまま残ります。\nアコースティックに弾き語り、最後の8小節がだんだん盛り上がります。よろしいですか？")) return;
             const conf = GENRE_CONF[currentGenre] || GENRE_CONF['popping'];
             const steps = currentStepsPerBar;
-            const buildFrom = Math.max(0, totalBars - 4);
+            const buildFrom = Math.max(0, totalBars - 8);
             for (let b = 0; b < totalBars; b++) {
                 const melBar = tracksData[mel][b] || [];
                 const melNotes = [];
                 melBar.forEach(function(c) { if (c && c.note && !chordDefinitions[c.note]) melNotes.push(c.note); });
                 const chord = estimateBarChord(melNotes, conf.prog[b % conf.prog.length]);
                 const tones = chordDefinitions[chord] || ['C4', 'E4', 'G4'];
+                const inten = (b >= buildFrom) ? (b - buildFrom + 1) / Math.max(1, totalBars - buildFrom) : 0;
                 let aSteps = new Array(steps).fill(null);
-                [0, 4, 8, 12].forEach(function(s) { if (s < steps) aSteps[s] = { note: chord, duration: 0.3, velocity: 0.9 }; });
+                [0, 4, 8, 12].forEach(function(s) { if (s < steps) aSteps[s] = { note: chord, duration: 0.3, velocity: 0.85 + 0.15 * inten }; });
                 [6, 14].forEach(function(s) { if (s < steps) aSteps[s] = { note: chord, duration: 0.08, velocity: 0.5 }; });
-                if (b >= buildFrom) [2, 10].forEach(function(s) { if (s < steps) aSteps[s] = { note: chord, duration: 0.12, velocity: 0.7 }; });
+                if (b >= buildFrom + 4) [2, 10].forEach(function(s) { if (s < steps) aSteps[s] = { note: chord, duration: 0.12, velocity: 0.7 }; });
+                if (b >= totalBars - 2) [5, 13].forEach(function(s) { if (s < steps) aSteps[s] = { note: chord, duration: 0.1, velocity: 0.8 }; });
                 tracksData['acoustic'][b] = aSteps;
                 if (b >= buildFrom) {
                     let vSteps = new Array(steps).fill(null);
                     let any = false;
+                    const inten2 = (b - buildFrom + 1) / Math.max(1, totalBars - buildFrom);
                     for (let s = 0; s < steps; s++) {
                         const c = melBar[s];
                         if (c && c.note && tones.indexOf(c.note) >= 0) {
                             const idx = tones.indexOf(c.note);
-                            vSteps[s] = { note: tones[(idx + 1) % tones.length], duration: 0.4, velocity: 0.6 };
+                            vSteps[s] = { note: tones[(idx + 1) % tones.length], duration: 0.4, velocity: 0.45 + 0.35 * inten2 };
                             any = true;
                         }
                     }
@@ -5712,7 +5732,7 @@ window.addEventListener('load', function() { setTimeout(refreshRecLibrary, 400);
                 }
             }
             renderStepGrid();
-            alert("✨ AI仕上げ完了！\nメロディはそのまま。アコースティックの弾き語りと、最後の盛り上げが入りました。");
+            alert("✨ AI仕上げ完了！\nメロディはそのまま。アコースティックの弾き語りと、最後の8小節の盛り上がりが入りました。");
         }
         function perfGenreChord() {
             const conf = GENRE_CONF[currentGenre] || GENRE_CONF['popping'];
@@ -5808,4 +5828,3 @@ window.addEventListener('load', function() { setTimeout(refreshRecLibrary, 400);
     </script>
 </body>
 </html>
-
