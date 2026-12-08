@@ -450,6 +450,7 @@
 <button onclick="copyFreeChordSeq()" class="bg-gray-900 border border-gray-700 text-mvCyan text-[11px] font-bold py-1.5 rounded-lg whitespace-nowrap transition active:scale-95">📋 コピー</button>
 </div>
 <button onclick="applyFreeChordSeq()" class="w-full bg-gray-900 border border-mvAccent text-mvAccent text-[11px] font-bold py-2 rounded-xl transition active:scale-95">🎸この進行をストロークで全小節に入れる（AI合わせ）</button>
+<button onclick="aiStrumToMelody()" class="w-full bg-gray-900 border border-mvPink text-mvPink text-[11px] font-bold py-2 rounded-xl transition active:scale-95">🎵 原曲メロディに合わせて仕上げ（AI）</button>
 </div>
 
 <!-- ステップエディター -->
@@ -4230,6 +4231,44 @@ box.appendChild(b);
             }
             renderStepGrid();
             alert('🎸 進行を「' + target + '」に、テンポとリズムに合わせてストローク' + n + '回で全小節に入れました（AI合わせ済み）。');
+        }
+        function aiStrumToMelody() {
+            let target = activeTrack;
+            if (DRUM_TYPE_TRACKS.indexOf(target) >= 0 || target === 'vocal' || target === 'fx') target = 'piano';
+            // 原曲メロディ = いちばん音の多い楽器（自分とドラム系は除く）
+            let melTrack = null, melCount = 0;
+            Object.keys(tracksData).forEach(function(t) {
+                if (t === target || DRUM_TYPE_TRACKS.indexOf(t) >= 0 || t === 'fx') return;
+                let c = 0;
+                for (let b = 0; b < totalBars; b++) for (let s = 0; s < tracksData[t][b].length; s++) if (tracksData[t][b][s]) c++;
+                if (c > melCount) { melCount = c; melTrack = t; }
+            });
+            if (!melTrack || melCount === 0) { alert('原曲メロディがまだありません。先にメロディを入れてください'); return; }
+            const conf = GENRE_CONF[currentGenre] || GENRE_CONF['micvictory'];
+            const prog = (conf && conf.prog && conf.prog.length) ? conf.prog : ['C', 'G', 'F', 'G'];
+            let barsDone = 0;
+            for (let b = 0; b < totalBars; b++) {
+                const melSteps = [];
+                for (let s = 0; s < tracksData[melTrack][b].length; s++) if (tracksData[melTrack][b][s]) melSteps.push(s);
+                if (!melSteps.length) continue;
+                // その小節のコード = 今入っている一番多い音。なければ進行/ジャンルから
+                const freq = {};
+                for (let s = 0; s < tracksData[target][b].length; s++) { const cell = tracksData[target][b][s]; if (cell && cell.note) freq[cell.note] = (freq[cell.note] || 0) + 1; }
+                let chord = null, best = -1;
+                Object.keys(freq).forEach(function(k) { if (freq[k] > best) { best = freq[k]; chord = k; } });
+                if (!chord) chord = freeChordSeq.length ? freeChordSeq[b % freeChordSeq.length] : prog[b % prog.length];
+                if (/^[A-G](#|b)?[0-9]$/.test(chord)) chord = prog[b % prog.length];
+                const stepsInBar = tracksData[target][b].length;
+                for (let s = 0; s < stepsInBar; s++) tracksData[target][b][s] = null;
+                melSteps.forEach(function(s) {
+                    const mc = tracksData[melTrack][b][s];
+                    const vel = mc && mc.velocity ? mc.velocity : 0.9;
+                    tracksData[target][b][s] = { note: chord, duration: freeModeDuration(), velocity: vel, style: currentChordStyle };
+                });
+                barsDone++;
+            }
+            renderStepGrid();
+            alert('🎵 原曲メロディ（' + melTrack + '）のリズムに合わせて「' + target + '」を仕上げました（' + barsDone + '小節）。');
         }
         renderFreeChordPad();
         renderFreeStrumRow();
