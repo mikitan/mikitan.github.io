@@ -4876,6 +4876,7 @@ function insertEmptyIntroBars(barsCount) {
             if (!aiGenrePat) aiGenrePat = currentGenre;
             grid.innerHTML = '';
             Object.keys(GENRE_CONF).forEach(function(g) {
+                if (g === 'popping') return;
                 const b = document.createElement('button');
                 const on = aiGenrePat === g;
                 b.className = 'text-[10px] py-2 rounded-lg font-bold border transition active:scale-95 ' + (on ? 'bg-mvCyan text-white border-mvCyan' : 'bg-gray-900 text-gray-300 border-gray-700');
@@ -4892,12 +4893,28 @@ function insertEmptyIntroBars(barsCount) {
             if (!conf) return;
             let changed = 0, done = 0;
             Object.keys(tracksData).forEach(function(t) {
-                if (DRUM_TYPE_TRACKS.indexOf(t) >= 0 || t === 'vocal' || t === 'fx') return;
+                if (DRUM_TYPE_TRACKS.indexOf(t) >= 0 || t === 'vocal' || t === 'fx' || t === 'acoustic') return;
                 changed += aiAdjustTrackNotes(t, conf);
                 done++;
             });
+            // 拍子パターン選択も強弱に反映する
+            let patMsg = '';
+            if (freeChordPattern !== 'genre' && CHORD_PATTERNS[freeChordPattern]) {
+                const pat = CHORD_PATTERNS[freeChordPattern];
+                Object.keys(tracksData).forEach(function(t) {
+                    if (DRUM_TYPE_TRACKS.indexOf(t) >= 0 || t === 'vocal' || t === 'fx' || t === 'acoustic') return;
+                    for (let b = 0; b < totalBars; b++) {
+                        const bar = tracksData[t][b] || [];
+                        bar.forEach(function(cell, s) {
+                            if (!cell) return;
+                            cell.velocity = (pat.indexOf(s) >= 0) ? 1.0 : Math.min(cell.velocity || 0.85, 0.8);
+                        });
+                    }
+                });
+                patMsg = '拍子パターンの強弱も反映しました。';
+            }
             renderStepGrid();
-            alert('🎼 「' + (conf.label || g) + '」のパターンで全体を仕上げました（' + done + '楽器・直した音' + changed + '個）。');
+            alert('🎼 「' + (conf.label || g) + '」のパターンで全体を仕上げました（' + done + '楽器・直した音' + changed + '個）。リズムとアコギ土台はそのままです。' + patMsg);
         }
         function aiAdjustMelody(all) {
             getAudioContext();
