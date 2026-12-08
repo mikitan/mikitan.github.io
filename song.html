@@ -439,6 +439,7 @@
 <div id="freeScalePad" class="grid grid-cols-8 gap-1"></div>
 <div class="flex items-center gap-1"><span class="text-[10px] text-gray-400 font-bold whitespace-nowrap">連打</span><div id="freeStrumRow" class="grid grid-cols-8 gap-1 flex-1"></div></div>
 <div class="flex items-center gap-1"><span class="text-[10px] text-gray-400 font-bold whitespace-nowrap">鳴らし方</span><div class="grid grid-cols-5 gap-1 flex-1"><button onclick="setFreeStrumMode('normal')" id="smode-normal" class="bg-gray-900 border border-gray-700 text-gray-300 text-[11px] py-1.5 rounded-lg font-bold transition active:scale-95">通常</button><button onclick="setFreeStrumMode('cut')" id="smode-cut" class="bg-gray-900 border border-gray-700 text-gray-300 text-[11px] py-1.5 rounded-lg font-bold transition active:scale-95">切る</button><button onclick="setFreeStrumMode('flow')" id="smode-flow" class="bg-gray-900 border border-gray-700 text-gray-300 text-[11px] py-1.5 rounded-lg font-bold transition active:scale-95">流す</button><button onclick="setFreeStrumMode('slide')" id="smode-slide" class="bg-gray-900 border border-gray-700 text-gray-300 text-[11px] py-1.5 rounded-lg font-bold transition active:scale-95">上下スライド</button><button onclick="setFreeStrumMode('renzoku')" id="smode-renzoku" class="bg-gray-900 border border-gray-700 text-gray-300 text-[11px] py-1.5 rounded-lg font-bold transition active:scale-95">連続</button></div></div>
+<div class="flex items-center gap-1"><span class="text-[10px] text-gray-400 font-bold whitespace-nowrap">拍子</span><select id="freePatSel" onchange="setFreeChordPattern(this.value)" class="flex-1 bg-gray-900 border border-gray-700 text-gray-200 text-[11px] font-bold py-1.5 rounded-lg"><option value="genre">今のジャンルのリズム</option><option value="four">4つ打ち</option><option value="ura">裏拍</option><option value="eight">8ビート</option><option value="sixteen">16ビート（全ステップ）</option><option value="sanren">3連</option><option value="yasumi">休み多め</option></select></div>
 <div class="grid grid-cols-3 gap-1">
 <button onclick="playFreeChordSeq()" class="bg-mvPink text-white text-[11px] font-bold py-1.5 rounded-lg whitespace-nowrap transition active:scale-95">▶ 再生</button>
 <button onclick="stopFreeChordSeq()" class="bg-gray-900 border border-gray-700 text-gray-200 text-[11px] font-bold py-1.5 rounded-lg whitespace-nowrap transition active:scale-95">⏹ 停止</button>
@@ -4125,6 +4126,7 @@ box.appendChild(b);
             renderFreeStrumRow();
         renderFreeSpeedRow();
         renderFreeModeRow();
+        (function() { const sel = document.getElementById('freePatSel'); if (sel) sel.value = freeChordPattern; })();
         }
         let freeStrumMode = 'normal';
         try { freeStrumMode = localStorage.getItem('BANDLAND_STRUM_MODE_V1') || 'normal'; } catch (e) {}
@@ -4140,6 +4142,13 @@ box.appendChild(b);
             freeStrumMode = m;
             try { localStorage.setItem('BANDLAND_STRUM_MODE_V1', m); } catch (e) {}
             renderFreeModeRow();
+        }
+        const CHORD_PATTERNS = { four: [0, 4, 9, 13], ura: [2, 6, 11, 15], eight: [0, 2, 4, 6, 9, 11, 13, 15], sixteen: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17], sanren: [0, 3, 6, 9, 12, 15], yasumi: [0, 9] };
+        let freeChordPattern = 'genre';
+        try { freeChordPattern = localStorage.getItem('BANDLAND_CHORD_PATTERN_V1') || 'genre'; } catch (e) {}
+        function setFreeChordPattern(v) {
+            freeChordPattern = v;
+            try { localStorage.setItem('BANDLAND_CHORD_PATTERN_V1', v); } catch (e) {}
         }
         function freeModeDuration() {
             if (freeStrumMode === 'cut' || freeStrumMode === 'renzoku') return 0.09;
@@ -4212,7 +4221,8 @@ box.appendChild(b);
                 for (let s = 0; s < stepsInBar; s++) tracksData[target][b][s] = null;
                 // テンポ・リズム合わせ: 今のジャンルのリズム型の位置にストロークを置く
                 let pat = null;
-                if (conf && conf.rhythms && conf.rhythms.length) pat = conf.rhythms[b % conf.rhythms.length];
+                if (freeChordPattern !== 'genre' && CHORD_PATTERNS[freeChordPattern]) pat = CHORD_PATTERNS[freeChordPattern];
+                else if (conf && conf.rhythms && conf.rhythms.length) pat = conf.rhythms[b % conf.rhythms.length];
                 const placed = {};
                 const nEff = (freeStrumMode === 'renzoku') ? stepsInBar : n;
                 const slidePat = [0, 1, 0, -1];
