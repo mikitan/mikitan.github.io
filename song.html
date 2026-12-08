@@ -474,6 +474,11 @@
 <button onclick="aiAdjustMelody(false)" class="w-full bg-gradient-to-r from-mvCyan to-blue-600 text-white text-xs py-2.5 rounded-lg font-bold shadow-md transition active:scale-95">🎵 AIメロディ調整（今の楽器）</button>
 <button onclick="aiAdjustMelody(true)" class="w-full bg-gradient-to-r from-amber-500 to-mvPink text-white text-xs py-2.5 rounded-lg font-bold shadow-md transition active:scale-95">✨ AI仕上げ・全体調整（最高級）</button>
 <p class="text-[9px] text-gray-500">手作りメロディはそのままに、コードに合わない音だけを直し、強弱を整えます。全体調整は全楽器の音の直しと音量バランスまで行います。</p>
+<button onclick="toggleGenrePatAcc()" class="w-full bg-gray-900 border border-mvCyan/60 text-mvCyan text-xs py-2.5 rounded-lg font-bold transition active:scale-95">🎼 ジャンルパターンで全体仕上げ <span id="genrePatArrow">▼</span></button>
+<div id="genrePatAcc" class="hidden space-y-2">
+<div id="genrePatGrid" class="grid grid-cols-3 gap-1"></div>
+<button onclick="aiFinishByGenrePattern()" class="w-full bg-gradient-to-r from-cyan-500 to-blue-600 text-white text-xs py-2.5 rounded-lg font-bold shadow-md transition active:scale-95">🎼 このジャンルパターンで全体を仕上げる</button>
+</div>
 </div>
 <div class="bg-gray-900/60 border border-mvPink/50 p-3 rounded-xl space-y-2">
 <div class="flex items-center justify-between">
@@ -4855,6 +4860,44 @@ function insertEmptyIntroBars(barsCount) {
                 });
             }
             return changed;
+        }
+        let aiGenrePat = null;
+        function toggleGenrePatAcc() {
+            const acc = document.getElementById('genrePatAcc');
+            if (!acc) return;
+            const open = acc.classList.toggle('hidden') === false;
+            const ar = document.getElementById('genrePatArrow');
+            if (ar) ar.textContent = open ? '▲' : '▼';
+            if (open) renderGenrePatGrid();
+        }
+        function renderGenrePatGrid() {
+            const grid = document.getElementById('genrePatGrid');
+            if (!grid) return;
+            if (!aiGenrePat) aiGenrePat = currentGenre;
+            grid.innerHTML = '';
+            Object.keys(GENRE_CONF).forEach(function(g) {
+                const b = document.createElement('button');
+                const on = aiGenrePat === g;
+                b.className = 'text-[10px] py-2 rounded-lg font-bold border transition active:scale-95 ' + (on ? 'bg-mvCyan text-white border-mvCyan' : 'bg-gray-900 text-gray-300 border-gray-700');
+                b.textContent = GENRE_CONF[g].label || g;
+                b.onclick = function() { aiGenrePat = g; renderGenrePatGrid(); };
+                grid.appendChild(b);
+            });
+        }
+        function aiFinishByGenrePattern() {
+            getAudioContext();
+            pushUndo();
+            const g = aiGenrePat || currentGenre;
+            const conf = GENRE_CONF[g];
+            if (!conf) return;
+            let changed = 0, done = 0;
+            Object.keys(tracksData).forEach(function(t) {
+                if (DRUM_TYPE_TRACKS.indexOf(t) >= 0 || t === 'vocal' || t === 'fx') return;
+                changed += aiAdjustTrackNotes(t, conf);
+                done++;
+            });
+            renderStepGrid();
+            alert('🎼 「' + (conf.label || g) + '」のパターンで全体を仕上げました（' + done + '楽器・直した音' + changed + '個）。');
         }
         function aiAdjustMelody(all) {
             getAudioContext();
