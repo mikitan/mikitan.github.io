@@ -448,7 +448,7 @@
 <button onclick="clearFreeChordSeq()" class="bg-gray-900 border border-gray-700 text-red-400 text-[11px] font-bold py-1.5 rounded-lg whitespace-nowrap transition active:scale-95">🗑 クリア</button>
 <button onclick="copyFreeChordSeq()" class="bg-gray-900 border border-gray-700 text-mvCyan text-[11px] font-bold py-1.5 rounded-lg whitespace-nowrap transition active:scale-95">📋 コピー</button>
 </div>
-<button onclick="applyFreeChordSeq()" class="w-full bg-gray-900 border border-mvAccent text-mvAccent text-[11px] font-bold py-2 rounded-xl transition active:scale-95">この進行を全小節に入れる</button>
+<button onclick="applyFreeChordSeq()" class="w-full bg-gray-900 border border-mvAccent text-mvAccent text-[11px] font-bold py-2 rounded-xl transition active:scale-95">🎸この進行をストロークで全小節に入れる（AI合わせ）</button>
 </div>
 
 <!-- ステップエディター -->
@@ -4166,12 +4166,24 @@ box.appendChild(b);
         function applyFreeChordSeq() {
             if (!freeChordSeq.length) { alert('先にコードを押して進行を作ってください'); return; }
             let target = activeTrack;
-            if (target === 'drums' || target === 'tambourine' || target === 'fx' || target === 'sleighbell') target = 'piano';
+            if (DRUM_TYPE_TRACKS.indexOf(target) >= 0 || target === 'vocal' || target === 'fx') target = 'piano';
+            const conf = GENRE_CONF[currentGenre] || GENRE_CONF['micvictory'];
+            const prog = (conf && conf.prog && conf.prog.length) ? conf.prog : ['C', 'G', 'F', 'G'];
+            const n = Math.max(1, Math.min(8, freeStrumCount || 1));
             for (let b = 0; b < totalBars; b++) {
-                tracksData[target][b][0] = { note: freeChordSeq[b % freeChordSeq.length], duration: currentNoteDuration, velocity: currentParams.velocity, style: currentChordStyle };
+                let entry = freeChordSeq[b % freeChordSeq.length];
+                // AI合わせ: 単音（ドレミ）で記録された小節は、今のジャンルの進行コードに合わせる
+                if (/^[A-G](#|b)?[0-9]$/.test(entry)) entry = prog[b % prog.length];
+                const stepsInBar = tracksData[target][b].length;
+                for (let s = 0; s < stepsInBar; s++) tracksData[target][b][s] = null;
+                for (let si = 0; si < n; si++) {
+                    const step = Math.floor(si * stepsInBar / n);
+                    const vel = Math.round(currentParams.velocity * (si === 0 ? 1.0 : (si % 2 ? 0.8 : 0.9)) * 100) / 100;
+                    tracksData[target][b][step] = { note: entry, duration: currentNoteDuration, velocity: vel, style: currentChordStyle };
+                }
             }
             renderStepGrid();
-            alert('🎸 自由コード進行を「' + target + '」の全小節の頭に入れました。');
+            alert('🎸 進行を「' + target + '」にストローク' + n + '回で全小節に入れました（AI合わせ済み）。');
         }
         renderFreeChordPad();
         renderFreeStrumRow();
