@@ -4897,22 +4897,29 @@ function insertEmptyIntroBars(barsCount) {
                 changed += aiAdjustTrackNotes(t, conf);
                 done++;
             });
-            // 拍子パターン選択も強弱に反映する
+            // 拍子（選んだパターン、なければジャンルのリズム）でメロディのリズム自体を並べ替える
             let patMsg = '';
-            if (freeChordPattern !== 'genre' && CHORD_PATTERNS[freeChordPattern]) {
-                const pat = CHORD_PATTERNS[freeChordPattern];
-                Object.keys(tracksData).forEach(function(t) {
-                    if (DRUM_TYPE_TRACKS.indexOf(t) >= 0 || t === 'vocal' || t === 'fx' || t === 'acoustic') return;
-                    for (let b = 0; b < totalBars; b++) {
-                        const bar = tracksData[t][b] || [];
-                        bar.forEach(function(cell, s) {
-                            if (!cell) return;
-                            cell.velocity = (pat.indexOf(s) >= 0) ? 1.0 : Math.min(cell.velocity || 0.85, 0.8);
-                        });
-                    }
-                });
-                patMsg = '拍子パターンの強弱も反映しました。';
-            }
+            const selPat = (freeChordPattern !== 'genre' && CHORD_PATTERNS[freeChordPattern]) ? CHORD_PATTERNS[freeChordPattern] : null;
+            Object.keys(tracksData).forEach(function(t) {
+                if (DRUM_TYPE_TRACKS.indexOf(t) >= 0 || t === 'vocal' || t === 'fx' || t === 'acoustic') return;
+                for (let b = 0; b < totalBars; b++) {
+                    const pat = selPat || (conf.rhythms && conf.rhythms.length ? conf.rhythms[b % conf.rhythms.length] : null);
+                    if (!pat || !pat.length) continue;
+                    const bar = tracksData[t][b];
+                    if (!bar) continue;
+                    const cells = [];
+                    for (let s = 0; s < bar.length; s++) if (bar[s]) cells.push(bar[s]);
+                    if (!cells.length) continue;
+                    for (let s = 0; s < bar.length; s++) bar[s] = null;
+                    cells.forEach(function(cell, i) {
+                        let step = pat[i % pat.length];
+                        let guard = 0;
+                        while (bar[step] && guard < pat.length) { step = pat[(pat.indexOf(step) + 1) % pat.length]; guard++; }
+                        if (!bar[step]) { cell.velocity = 1.0; bar[step] = cell; }
+                    });
+                }
+            });
+            patMsg = 'メロディのリズムを拍子に合わせました。';
             renderStepGrid();
             alert('🎼 「' + (conf.label || g) + '」のパターンで全体を仕上げました（' + done + '楽器・直した音' + changed + '個）。リズムとアコギ土台はそのままです。' + patMsg);
         }
