@@ -439,6 +439,7 @@
 <div id="freeScalePad" class="grid grid-cols-8 gap-1"></div>
 <div class="flex items-center gap-1"><span class="text-[10px] text-gray-400 font-bold whitespace-nowrap">連打</span><div id="freeStrumRow" class="grid grid-cols-8 gap-1 flex-1"></div></div>
 <div class="flex items-center gap-1"><span class="text-[10px] text-gray-400 font-bold whitespace-nowrap">速さ</span><div class="grid grid-cols-3 gap-1 flex-1"><button onclick="setFreeSpeed(1.5)" id="fspd-slow" class="bg-gray-900 border border-gray-700 text-gray-300 text-[11px] py-1.5 rounded-lg font-bold transition active:scale-95">遅</button><button onclick="setFreeSpeed(1.0)" id="fspd-mid" class="bg-gray-900 border border-gray-700 text-gray-300 text-[11px] py-1.5 rounded-lg font-bold transition active:scale-95">中</button><button onclick="setFreeSpeed(0.6)" id="fspd-fast" class="bg-gray-900 border border-gray-700 text-gray-300 text-[11px] py-1.5 rounded-lg font-bold transition active:scale-95">速</button></div></div>
+<div class="flex items-center gap-1"><span class="text-[10px] text-gray-400 font-bold whitespace-nowrap">鳴らし方</span><div class="grid grid-cols-5 gap-1 flex-1"><button onclick="setFreeStrumMode('normal')" id="smode-normal" class="bg-gray-900 border border-gray-700 text-gray-300 text-[11px] py-1.5 rounded-lg font-bold transition active:scale-95">通常</button><button onclick="setFreeStrumMode('cut')" id="smode-cut" class="bg-gray-900 border border-gray-700 text-gray-300 text-[11px] py-1.5 rounded-lg font-bold transition active:scale-95">切る</button><button onclick="setFreeStrumMode('flow')" id="smode-flow" class="bg-gray-900 border border-gray-700 text-gray-300 text-[11px] py-1.5 rounded-lg font-bold transition active:scale-95">流す</button><button onclick="setFreeStrumMode('slide')" id="smode-slide" class="bg-gray-900 border border-gray-700 text-gray-300 text-[11px] py-1.5 rounded-lg font-bold transition active:scale-95">上下スライド</button><button onclick="setFreeStrumMode('renzoku')" id="smode-renzoku" class="bg-gray-900 border border-gray-700 text-gray-300 text-[11px] py-1.5 rounded-lg font-bold transition active:scale-95">連続</button></div></div>
 <div class="grid grid-cols-3 gap-1">
 <button onclick="playFreeChordSeq()" class="bg-mvPink text-white text-[11px] font-bold py-1.5 rounded-lg whitespace-nowrap transition active:scale-95">▶ 再生</button>
 <button onclick="stopFreeChordSeq()" class="bg-gray-900 border border-gray-700 text-gray-200 text-[11px] font-bold py-1.5 rounded-lg whitespace-nowrap transition active:scale-95">⏹ 停止</button>
@@ -4123,6 +4124,38 @@ box.appendChild(b);
             try { localStorage.setItem('BANDLAND_STRUM_V1', String(n)); } catch (e) {}
             renderFreeStrumRow();
         renderFreeSpeedRow();
+        renderFreeModeRow();
+        }
+        let freeStrumMode = 'normal';
+        try { freeStrumMode = localStorage.getItem('BANDLAND_STRUM_MODE_V1') || 'normal'; } catch (e) {}
+        function renderFreeModeRow() {
+            ['normal', 'cut', 'flow', 'slide', 'renzoku'].forEach(function(m) {
+                const el = document.getElementById('smode-' + m);
+                if (!el) return;
+                const on = freeStrumMode === m;
+                el.className = 'text-[11px] py-1.5 rounded-lg font-bold border transition active:scale-95 ' + (on ? 'bg-mvCyan text-white border-mvCyan' : 'bg-gray-900 text-gray-300 border-gray-700');
+            });
+        }
+        function setFreeStrumMode(m) {
+            freeStrumMode = m;
+            try { localStorage.setItem('BANDLAND_STRUM_MODE_V1', m); } catch (e) {}
+            renderFreeModeRow();
+        }
+        function freeModeDuration() {
+            if (freeStrumMode === 'cut' || freeStrumMode === 'renzoku') return 0.09;
+            if (freeStrumMode === 'flow') return currentNoteDuration * 2.5;
+            return currentNoteDuration;
+        }
+        function transposeChordName(name, semi) {
+            const m = /^([A-G])(#|b)?(.*)$/.exec(name);
+            if (!m) return name;
+            const roots = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+            let root = m[1] + (m[2] || '');
+            if (m[2] === 'b') { const fm = {'Db': 'C#', 'Eb': 'D#', 'Gb': 'F#', 'Ab': 'G#', 'Bb': 'A#'}; root = fm[root] || root; }
+            const idx = roots.indexOf(root);
+            if (idx < 0) return name;
+            const cand = roots[(idx + semi + 12) % 12] + m[3];
+            return chordDefinitions[cand] ? cand : name;
         }
         let freePlaySpeed = 1.0;
         try { freePlaySpeed = parseFloat(localStorage.getItem('BANDLAND_CHORD_SPEED_V1') || '1.0') || 1.0; } catch (e) {}
@@ -4149,7 +4182,8 @@ box.appendChild(b);
                 const name = freeChordSeq[freeChordIdx % freeChordSeq.length];
                 const strumTrack = (DRUM_TYPE_TRACKS.indexOf(activeTrack) >= 0 || activeTrack === 'vocal' || activeTrack === 'fx') ? 'piano' : activeTrack;
                 for (let si = 0; si < freeStrumCount; si++) {
-                    setTimeout(function() { playSoundWithExpression(strumTrack, { note: name, duration: currentNoteDuration, velocity: 0.9, style: currentChordStyle }); }, si * 90);
+                    const sNote = (freeStrumMode === 'slide') ? transposeChordName(name, [0, 1, 0, -1][si % 4]) : name;
+                    setTimeout(function() { playSoundWithExpression(strumTrack, { note: sNote, duration: freeModeDuration(), velocity: 0.9, style: currentChordStyle }); }, si * 90);
                 }
                 freeChordPlayIdx = freeChordIdx % freeChordSeq.length;
                 renderFreeChordSeq();
@@ -4176,14 +4210,26 @@ box.appendChild(b);
                 if (/^[A-G](#|b)?[0-9]$/.test(entry)) entry = prog[b % prog.length];
                 const stepsInBar = tracksData[target][b].length;
                 for (let s = 0; s < stepsInBar; s++) tracksData[target][b][s] = null;
-                for (let si = 0; si < n; si++) {
-                    const step = Math.floor(si * stepsInBar / n);
+                // テンポ・リズム合わせ: 今のジャンルのリズム型の位置にストロークを置く
+                let pat = null;
+                if (conf && conf.rhythms && conf.rhythms.length) pat = conf.rhythms[b % conf.rhythms.length];
+                const placed = {};
+                const nEff = (freeStrumMode === 'renzoku') ? stepsInBar : n;
+                const slidePat = [0, 1, 0, -1];
+                for (let si = 0; si < nEff; si++) {
+                    let step;
+                    if (freeStrumMode === 'renzoku') step = si;
+                    else if (pat && pat.length) step = pat[si % pat.length];
+                    else step = Math.floor(si * stepsInBar / n);
+                    if (step < 0 || step >= stepsInBar || placed[step]) continue;
+                    placed[step] = true;
                     const vel = Math.round(currentParams.velocity * (si === 0 ? 1.0 : (si % 2 ? 0.8 : 0.9)) * 100) / 100;
-                    tracksData[target][b][step] = { note: entry, duration: currentNoteDuration, velocity: vel, style: currentChordStyle };
+                    const noteName = (freeStrumMode === 'slide') ? transposeChordName(entry, slidePat[si % 4]) : entry;
+                    tracksData[target][b][step] = { note: noteName, duration: freeModeDuration(), velocity: vel, style: currentChordStyle };
                 }
             }
             renderStepGrid();
-            alert('🎸 進行を「' + target + '」にストローク' + n + '回で全小節に入れました（AI合わせ済み）。');
+            alert('🎸 進行を「' + target + '」に、テンポとリズムに合わせてストローク' + n + '回で全小節に入れました（AI合わせ済み）。');
         }
         renderFreeChordPad();
         renderFreeStrumRow();
