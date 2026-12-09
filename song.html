@@ -442,6 +442,7 @@
 <div class="flex items-center gap-1"><span class="text-[10px] text-gray-400 font-bold whitespace-nowrap">鳴らし方</span><div class="grid grid-cols-5 gap-1 flex-1"><button onclick="setFreeStrumMode('normal')" id="smode-normal" class="bg-gray-900 border border-gray-700 text-gray-300 text-[11px] py-1.5 rounded-lg font-bold transition active:scale-95">通常</button><button onclick="setFreeStrumMode('cut')" id="smode-cut" class="bg-gray-900 border border-gray-700 text-gray-300 text-[11px] py-1.5 rounded-lg font-bold transition active:scale-95">切る</button><button onclick="setFreeStrumMode('flow')" id="smode-flow" class="bg-gray-900 border border-gray-700 text-gray-300 text-[11px] py-1.5 rounded-lg font-bold transition active:scale-95">流す</button><button onclick="setFreeStrumMode('slide')" id="smode-slide" class="bg-gray-900 border border-gray-700 text-gray-300 text-[11px] py-1.5 rounded-lg font-bold transition active:scale-95">上下スライド</button><button onclick="setFreeStrumMode('renzoku')" id="smode-renzoku" class="bg-gray-900 border border-gray-700 text-gray-300 text-[11px] py-1.5 rounded-lg font-bold transition active:scale-95">連続</button></div></div>
 <div class="flex items-center gap-1"><span class="text-[10px] text-gray-400 font-bold whitespace-nowrap">拍子</span><select id="freePatSel" onchange="setFreeChordPattern(this.value)" class="flex-1 bg-gray-900 border border-gray-700 text-gray-200 text-[11px] font-bold py-1.5 rounded-lg"><option value="genre">今のジャンルのリズム</option><option value="four">4つ打ち</option><option value="ura">裏拍</option><option value="eight">8ビート</option><option value="sixteen">16ビート（全ステップ）</option><option value="sanren">3連</option><option value="yasumi">休み多め</option></select></div>
 <div class="flex items-center gap-1"><span class="text-[10px] text-gray-400 font-bold whitespace-nowrap">ストローク調整</span><div class="grid grid-cols-3 gap-1 flex-1"><button onclick="setFreeStrumGap(50)" id="sgap-fast" class="bg-gray-900 border border-gray-700 text-gray-300 text-[11px] py-1.5 rounded-lg font-bold transition active:scale-95">間隔・速い</button><button onclick="setFreeStrumGap(90)" id="sgap-mid" class="bg-gray-900 border border-gray-700 text-gray-300 text-[11px] py-1.5 rounded-lg font-bold transition active:scale-95">間隔・普通</button><button onclick="setFreeStrumGap(150)" id="sgap-slow" class="bg-gray-900 border border-gray-700 text-gray-300 text-[11px] py-1.5 rounded-lg font-bold transition active:scale-95">間隔・遅い</button></div></div>
+<div class="flex items-center gap-1"><span class="text-[10px] text-gray-400 font-bold whitespace-nowrap">曲ギター</span><div class="grid grid-cols-4 gap-1 flex-1"><button data-ssg="0.015" onclick="setSongStrum(0.015)" class="bg-gray-900 border border-gray-700 text-gray-300 text-[11px] py-1.5 rounded-lg font-bold transition active:scale-95">速い</button><button data-ssg="0.028" onclick="setSongStrum(0.028)" class="bg-gray-900 border border-gray-700 text-gray-300 text-[11px] py-1.5 rounded-lg font-bold transition active:scale-95">中</button><button data-ssg="0.06" onclick="setSongStrum(0.06)" class="bg-gray-900 border border-gray-700 text-gray-300 text-[11px] py-1.5 rounded-lg font-bold transition active:scale-95">遅い</button><button id="songStrumStopBtn" onclick="toggleSongStrumStop()" class="bg-gray-900 border border-gray-700 text-gray-300 text-[11px] py-1.5 rounded-lg font-bold transition active:scale-95">止め：切</button></div></div>
 <div class="grid grid-cols-3 gap-1">
 <button onclick="playFreeChordSeq()" class="bg-mvPink text-white text-[11px] font-bold py-1.5 rounded-lg whitespace-nowrap transition active:scale-95">▶ 再生</button>
 <button onclick="stopFreeChordSeq()" class="bg-gray-900 border border-gray-700 text-gray-200 text-[11px] font-bold py-1.5 rounded-lg whitespace-nowrap transition active:scale-95">⏹ 停止</button>
@@ -3926,7 +3927,7 @@ function playElectronicDrum(partId, vel, now, out) {
             } catch (e) {}
             if (chordDefinitions[note]) {
                 chordDefinitions[note].forEach((n, ci) => {
-                    playSingleFreq(trackType, notesFreqMap[n] || 261.63, duration, velocity, expr.tone, ci * 0.028);
+                    playSingleFreq(trackType, notesFreqMap[n] || 261.63, (typeof songStrumStop !== 'undefined' && songStrumStop) ? Math.min(duration, 0.12) : duration, velocity, expr.tone, ci * ((typeof songStrumGap !== 'undefined') ? songStrumGap : 0.028));
                 });
             } else {
                 playSingleFreq(trackType, notesFreqMap[note] || 261.63, duration, velocity, expr.tone);
@@ -4286,6 +4287,29 @@ box.appendChild(b);
                 el.className = 'text-[11px] py-1.5 rounded-lg font-bold border transition active:scale-95 ' + (on ? 'bg-mvCyan text-white border-mvCyan' : 'bg-gray-900 text-gray-300 border-gray-700');
             });
         }
+        let songStrumGap = 0.028;
+        try { songStrumGap = parseFloat(localStorage.getItem('BANDLAND_SONG_STRUM_V1')) || 0.028; } catch (e) {}
+        let songStrumStop = false;
+        try { songStrumStop = localStorage.getItem('BANDLAND_SONG_STRUM_STOP_V1') === '1'; } catch (e) {}
+        function renderSongStrum() {
+            document.querySelectorAll('[data-ssg]').forEach(function(b) {
+                const on = Math.abs(parseFloat(b.getAttribute('data-ssg')) - songStrumGap) < 0.001;
+                b.className = 'text-[11px] py-1.5 rounded-lg font-bold transition active:scale-95 border ' + (on ? 'bg-orange-500 text-white border-orange-400' : 'bg-gray-900 border-gray-700 text-gray-300');
+            });
+            const sb = document.getElementById('songStrumStopBtn');
+            if (sb) { sb.innerText = songStrumStop ? '止め：入' : '止め：切'; sb.className = 'text-[11px] py-1.5 rounded-lg font-bold transition active:scale-95 border ' + (songStrumStop ? 'bg-orange-500 text-white border-orange-400' : 'bg-gray-900 border-gray-700 text-gray-300'); }
+        }
+        function setSongStrum(sec) {
+            songStrumGap = sec;
+            try { localStorage.setItem('BANDLAND_SONG_STRUM_V1', String(sec)); } catch (e) {}
+            renderSongStrum();
+        }
+        function toggleSongStrumStop() {
+            songStrumStop = !songStrumStop;
+            try { localStorage.setItem('BANDLAND_SONG_STRUM_STOP_V1', songStrumStop ? '1' : '0'); } catch (e) {}
+            renderSongStrum();
+        }
+        renderSongStrum();
         function setFreeStrumGap(ms) {
             freeStrumGap = ms;
             try { localStorage.setItem('BANDLAND_STRUM_GAP_V1', String(ms)); } catch (e) {}
