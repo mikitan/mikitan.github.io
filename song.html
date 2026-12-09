@@ -100,6 +100,8 @@
             </div>
             <button onclick="undoLast()" id="undoBtn" class="w-full bg-gray-900 border border-mvCyan text-mvCyan text-[11px] py-2 rounded-xl font-bold transition active:scale-95" style="opacity:0.45">↩️ 一つ前に戻す</button>
             <button onclick="toggleCountIn()" id="countInBtn" class="w-full bg-gray-900 border border-gray-700 text-gray-300 font-bold py-2 rounded-xl text-xs transition active:scale-95">🔢 カウント音：OFF</button>
+            <button onclick="toggleCountSound()" id="countSoundBtn" class="w-full bg-gray-900 border border-gray-700 text-gray-300 font-bold py-2 rounded-xl text-xs transition active:scale-95">カウントの音：カスタネット</button>
+            <button onclick="toggleTempoGuide()" id="tempoGuideBtn" class="w-full bg-gray-900 border border-gray-700 text-gray-300 font-bold py-2 rounded-xl text-xs transition active:scale-95">🎵 テンポガイド：OFF</button>
 
             <!-- ⏱️ 再生テンポ (BPM) 速度調整機能（クイック調整付き） -->
             <div class="bg-gray-950 p-3 rounded-xl border border-gray-800 space-y-2">
@@ -443,6 +445,7 @@
 <div class="flex items-center gap-1"><span class="text-[10px] text-gray-400 font-bold whitespace-nowrap">拍子</span><select id="freePatSel" onchange="setFreeChordPattern(this.value)" class="flex-1 bg-gray-900 border border-gray-700 text-gray-200 text-[11px] font-bold py-1.5 rounded-lg"><option value="genre">今のジャンルのリズム</option><option value="four">4つ打ち</option><option value="ura">裏拍</option><option value="eight">8ビート</option><option value="sixteen">16ビート（全ステップ）</option><option value="sanren">3連</option><option value="yasumi">休み多め</option></select></div>
 <div class="flex items-center gap-1"><span class="text-[10px] text-gray-400 font-bold whitespace-nowrap">ストローク調整</span><div class="grid grid-cols-3 gap-1 flex-1"><button onclick="setFreeStrumGap(50)" id="sgap-fast" class="bg-gray-900 border border-gray-700 text-gray-300 text-[11px] py-1.5 rounded-lg font-bold transition active:scale-95">間隔・速い</button><button onclick="setFreeStrumGap(90)" id="sgap-mid" class="bg-gray-900 border border-gray-700 text-gray-300 text-[11px] py-1.5 rounded-lg font-bold transition active:scale-95">間隔・普通</button><button onclick="setFreeStrumGap(150)" id="sgap-slow" class="bg-gray-900 border border-gray-700 text-gray-300 text-[11px] py-1.5 rounded-lg font-bold transition active:scale-95">間隔・遅い</button></div></div>
 <div class="flex items-center gap-1"><span class="text-[10px] text-gray-400 font-bold whitespace-nowrap">曲ギター</span><div class="grid grid-cols-4 gap-1 flex-1"><button data-ssg="0.015" onclick="setSongStrum(0.015)" class="bg-gray-900 border border-gray-700 text-gray-300 text-[11px] py-1.5 rounded-lg font-bold transition active:scale-95">速い</button><button data-ssg="0.028" onclick="setSongStrum(0.028)" class="bg-gray-900 border border-gray-700 text-gray-300 text-[11px] py-1.5 rounded-lg font-bold transition active:scale-95">中</button><button data-ssg="0.06" onclick="setSongStrum(0.06)" class="bg-gray-900 border border-gray-700 text-gray-300 text-[11px] py-1.5 rounded-lg font-bold transition active:scale-95">遅い</button><button id="songStrumStopBtn" onclick="toggleSongStrumStop()" class="bg-gray-900 border border-gray-700 text-gray-300 text-[11px] py-1.5 rounded-lg font-bold transition active:scale-95">止め：切</button></div></div>
+<div class="flex items-center gap-1"><span class="text-[10px] text-gray-400 font-bold whitespace-nowrap">ストローク</span><div class="grid grid-cols-3 gap-1 flex-1"><button data-ssc="1" onclick="setSongStrumCount(1)" class="bg-gray-900 border border-gray-700 text-gray-300 text-[11px] py-1.5 rounded-lg font-bold transition active:scale-95">ジャン</button><button data-ssc="2" onclick="setSongStrumCount(2)" class="bg-gray-900 border border-gray-700 text-gray-300 text-[11px] py-1.5 rounded-lg font-bold transition active:scale-95">ジャンジャ</button><button data-ssc="3" onclick="setSongStrumCount(3)" class="bg-gray-900 border border-gray-700 text-gray-300 text-[11px] py-1.5 rounded-lg font-bold transition active:scale-95">ジャンジャン</button></div></div>
 <div class="grid grid-cols-3 gap-1">
 <button onclick="playFreeChordSeq()" class="bg-mvPink text-white text-[11px] font-bold py-1.5 rounded-lg whitespace-nowrap transition active:scale-95">▶ 再生</button>
 <button onclick="stopFreeChordSeq()" class="bg-gray-900 border border-gray-700 text-gray-200 text-[11px] font-bold py-1.5 rounded-lg whitespace-nowrap transition active:scale-95">⏹ 停止</button>
@@ -3926,8 +3929,17 @@ function playElectronicDrum(partId, vel, now, out) {
                 pSrc.start(audioCtx.currentTime); pSrc.stop(audioCtx.currentTime + 0.012);
             } catch (e) {}
             if (chordDefinitions[note]) {
+                const reps = (typeof songStrumCount !== 'undefined') ? songStrumCount : 1;
+                const repInt = (60 / currentBpm) * 0.5;
+                const sDur = (typeof songStrumStop !== 'undefined' && songStrumStop) ? Math.min(duration, 0.12) : duration;
+                const sGap = (typeof songStrumGap !== 'undefined') ? songStrumGap : 0.028;
+                // メリハリ：強・弱・強のアクセント、真ん中は短く切る
+                const accentPat = [1.0, 0.68, 1.05];
                 chordDefinitions[note].forEach((n, ci) => {
-                    playSingleFreq(trackType, notesFreqMap[n] || 261.63, (typeof songStrumStop !== 'undefined' && songStrumStop) ? Math.min(duration, 0.12) : duration, velocity, expr.tone, ci * ((typeof songStrumGap !== 'undefined') ? songStrumGap : 0.028));
+                    for (let r = 0; r < reps; r++) {
+                        const rDur = (reps === 3 && r === 1) ? sDur * 0.55 : sDur;
+                        playSingleFreq(trackType, notesFreqMap[n] || 261.63, rDur, velocity * accentPat[r], expr.tone, r * repInt + ci * sGap);
+                    }
                 });
             } else {
                 playSingleFreq(trackType, notesFreqMap[note] || 261.63, duration, velocity, expr.tone);
@@ -4310,6 +4322,20 @@ box.appendChild(b);
             renderSongStrum();
         }
         renderSongStrum();
+        let songStrumCount = 1;
+        try { songStrumCount = parseInt(localStorage.getItem('BANDLAND_SONG_STRUM_COUNT_V1')) || 1; } catch (e) {}
+        function renderSongStrumCount() {
+            document.querySelectorAll('[data-ssc]').forEach(function(b) {
+                const on = parseInt(b.getAttribute('data-ssc')) === songStrumCount;
+                b.className = 'text-[11px] py-1.5 rounded-lg font-bold transition active:scale-95 border ' + (on ? 'bg-orange-500 text-white border-orange-400' : 'bg-gray-900 border-gray-700 text-gray-300');
+            });
+        }
+        function setSongStrumCount(n) {
+            songStrumCount = n;
+            try { localStorage.setItem('BANDLAND_SONG_STRUM_COUNT_V1', String(n)); } catch (e) {}
+            renderSongStrumCount();
+        }
+        renderSongStrumCount();
         function setFreeStrumGap(ms) {
             freeStrumGap = ms;
             try { localStorage.setItem('BANDLAND_STRUM_GAP_V1', String(ms)); } catch (e) {}
@@ -5202,9 +5228,26 @@ function insertEmptyIntroBars(barsCount) {
         let countInOn = false;
         try { countInOn = localStorage.getItem('BANDLAND_COUNTIN_V1') === '1'; } catch (e) {}
         let countInTimer = null;
+        let countSound = 'castanet';
+        try { countSound = localStorage.getItem('BANDLAND_COUNT_SOUND_V1') || 'castanet'; } catch (e) {}
+        function renderCountSoundBtn() {
+            const b = document.getElementById('countSoundBtn');
+            if (b) b.innerText = countSound === 'castanet' ? 'カウントの音：カスタネット' : 'カウントの音：クリック';
+        }
+        function toggleCountSound() {
+            countSound = (countSound === 'castanet') ? 'click' : 'castanet';
+            try { localStorage.setItem('BANDLAND_COUNT_SOUND_V1', countSound); } catch (e) {}
+            renderCountSoundBtn();
+            playCountClick(true);
+        }
+        renderCountSoundBtn();
         function playCountClick(accent) {
             try {
                 const ctx = getAudioContext();
+                if (countSound === 'castanet' && typeof playCastanet === 'function') {
+                    playCastanet(accent ? 1.0 : 0.75, ctx.currentTime, masterGain, accent ? 330 : 262);
+                    return;
+                }
                 const o = ctx.createOscillator(); const g = ctx.createGain();
                 o.type = 'square'; o.frequency.value = accent ? 1600 : 1100;
                 const t = ctx.currentTime;
@@ -5214,6 +5257,22 @@ function insertEmptyIntroBars(barsCount) {
                 o.start(t); o.stop(t + 0.07);
             } catch (e) {}
         }
+        let tempoGuideOn = false;
+        try { tempoGuideOn = localStorage.getItem('BANDLAND_GUIDE_V1') === '1'; } catch (e) {}
+        function renderTempoGuideBtn() {
+            const b = document.getElementById('tempoGuideBtn');
+            if (!b) return;
+            b.innerText = tempoGuideOn ? '🎵 テンポガイド：ON' : '🎵 テンポガイド：OFF';
+            b.className = tempoGuideOn
+                ? "w-full bg-mvCyan/25 border border-mvCyan text-mvCyan font-bold py-2 rounded-xl text-xs transition active:scale-95"
+                : "w-full bg-gray-900 border border-gray-700 text-gray-300 font-bold py-2 rounded-xl text-xs transition active:scale-95";
+        }
+        function toggleTempoGuide() {
+            tempoGuideOn = !tempoGuideOn;
+            try { localStorage.setItem('BANDLAND_GUIDE_V1', tempoGuideOn ? '1' : '0'); } catch (e) {}
+            renderTempoGuideBtn();
+        }
+        renderTempoGuideBtn();
         function renderCountInBtn() {
             const b = document.getElementById('countInBtn');
             if (!b) return;
@@ -5259,6 +5318,7 @@ function insertEmptyIntroBars(barsCount) {
                 liveBarIdx = barIdx; liveStepIdx = stepIdx;
                 document.getElementById('currentBarDisplay').innerText = (barIdx + 1);
 
+                if (tempoGuideOn && stepIdx % 4 === 0) { try { playCountClick(stepIdx === 0); } catch (e) {} }
                 Object.keys(tracksData).forEach(trackKey => {
                     const expr = tracksData[trackKey][barIdx][stepIdx];
                     if(expr) { playSoundWithExpression(trackKey, expr); }
