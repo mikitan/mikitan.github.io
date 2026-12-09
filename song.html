@@ -455,8 +455,6 @@
 <button onclick="clearFreeChordSeq()" class="bg-gray-900 border border-gray-700 text-red-400 text-[11px] font-bold py-1.5 rounded-lg whitespace-nowrap transition active:scale-95">🗑 クリア</button>
 <button onclick="copyFreeChordSeq()" class="bg-gray-900 border border-gray-700 text-mvCyan text-[11px] font-bold py-1.5 rounded-lg whitespace-nowrap transition active:scale-95">📋 コピー</button>
 </div>
-<button onclick="applyFreeChordSeq()" class="w-full bg-gray-900 border border-mvAccent text-mvAccent text-[11px] font-bold py-2 rounded-xl transition active:scale-95">🎸この進行をストロークで全小節に入れる（AI合わせ）</button>
-<button onclick="aiStrumToMelody()" class="w-full bg-gray-900 border border-mvPink text-mvPink text-[11px] font-bold py-2 rounded-xl transition active:scale-95">🎵 原曲メロディに合わせて仕上げ（AI）</button>
 </div>
 
 <!-- ステップエディター -->
@@ -472,14 +470,6 @@
 </div>
 
 
-<div class="bg-gray-900/60 border border-mvYellow/50 p-3 rounded-xl space-y-2">
-<div class="flex items-center justify-between">
-<span class="text-xs text-white font-bold">🎵 AI調整・仕上げ</span>
-<span class="text-[9px] text-mvYellow font-mono">AI Adjust</span>
-</div>
-<button onclick="aiAdjustMelody(false)" class="w-full bg-gradient-to-r from-mvCyan to-blue-600 text-white text-xs py-2.5 rounded-lg font-bold shadow-md transition active:scale-95">🎵 AIメロディ調整（今の楽器）</button>
-<p class="text-[9px] text-gray-500">手作りメロディはそのままに、コードに合わない音だけを直し、強弱を整えます。</p>
-</div>
 <div class="bg-gray-900/60 border border-mvPink/50 p-3 rounded-xl space-y-2">
 <div class="flex items-center justify-between">
 <span class="text-xs text-white font-bold">🏆 Muse得点</span>
@@ -588,14 +578,6 @@
 </div>
 
 
-<div class="bg-gray-900/60 border border-amber-500/50 p-3 rounded-xl space-y-2">
-<div class="flex items-center justify-between">
-<span class="text-xs text-white font-bold">🎸 エレキギター AI仕上げ</span>
-<span class="text-[9px] text-amber-400 font-mono">Guitar Riff</span>
-</div>
-<button onclick="aiFinishGuitar()" class="w-full py-2.5 rounded-xl text-[11px] font-black bg-gradient-to-r from-amber-500 to-orange-600 text-white shadow transition active:scale-95">✨ AI仕上げ（手動メロディ＋盛り上げ＋弾き語り）</button>
-<p class="text-[9px] text-gray-500">手動パッドで弾いたメロディは、グリッドにそのまま記憶されます（タップで編集OK）。AI仕上げは、そのメロディのコードを小節ごとに読んで、アコースティックの弾き語りと、最後4小節の盛り上げハーモニーを付けます。</p>
-</div>
 
 <div class="flex items-center space-x-1.5 overflow-x-auto pb-2">
 <span class="text-[10px] text-gray-400 shrink-0 font-mono">小節(<span id="totalBarsLabel3">38</span>):</span>
@@ -4460,7 +4442,13 @@ box.appendChild(b);
                 if (/^[A-G](#|b)?[0-9]$/.test(chord)) chord = prog[b % prog.length];
                 const stepsInBar = tracksData[target][b].length;
                 for (let s = 0; s < stepsInBar; s++) tracksData[target][b][s] = null;
-                melSteps.forEach(function(s) {
+                // メロディの節に合わせる：全部の音ではなく、節の頭（小節の最初・休みの後・間が空いた所）だけにストロークを置く
+                const fitSteps = [];
+                melSteps.forEach(function(s, i) {
+                    if (i === 0) { fitSteps.push(s); return; }
+                    if (s - melSteps[i - 1] >= 3) fitSteps.push(s);
+                });
+                fitSteps.forEach(function(s) {
                     const mc = tracksData[melTrack][b][s];
                     const vel = mc && mc.velocity ? mc.velocity : 0.9;
                     tracksData[target][b][s] = { note: chord, duration: freeModeDuration(), velocity: vel, style: currentChordStyle };
