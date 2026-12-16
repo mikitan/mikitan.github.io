@@ -77,23 +77,6 @@
 
     <main class="flex-1 p-3 max-w-lg mx-auto w-full space-y-4">
 
-        <!-- 🎁 出来上がりパターン（最初に選ぶだけ） -->
-        <div class="bg-mvCard border border-mvPink/60 rounded-2xl p-3 shadow-xl space-y-2">
-            <div class="flex items-center justify-between">
-                <h3 class="text-xs font-bold text-white">🎁 出来上がりパターン</h3>
-                <span class="text-[9px] text-mvPink font-mono">Ready Patterns</span>
-            </div>
-            <p class="text-[10px] text-gray-400">最初に1つ選ぶだけ。コード・ドラム・ベース・ギターが全部入ります。あとは「38小節再生」を押すだけです。</p>
-            <div class="grid grid-cols-2 gap-1.5">
-                <button onclick="applyReadyPattern('王道バンド','C G F G',8,4,128)" class="bg-gray-900 border border-mvCyan/60 text-white text-[11px] font-bold py-2.5 rounded-xl transition active:scale-95">王道バンド<br><span class="text-[9px] text-gray-400">8ビート・ジャンジャンジャンジャン</span></button>
-                <button onclick="applyReadyPattern('爽やか16','C F G C',16,2,120)" class="bg-mvPink/25 border border-mvPink text-white text-[11px] font-bold py-2.5 rounded-xl transition active:scale-95">爽やか16<br><span class="text-[9px] text-gray-300">16ビート・ジャンジャ</span></button>
-                <button onclick="applyReadyPattern('元気16','C G C F',16,4,132)" class="bg-gray-900 border border-mvPink/60 text-white text-[11px] font-bold py-2.5 rounded-xl transition active:scale-95">元気16<br><span class="text-[9px] text-gray-400">16ビート・ジャンジャンジャンジャン</span></button>
-                <button onclick="applyReadyPattern('ロック','C C F G',8,3,140)" class="bg-gray-900 border border-orange-400/60 text-white text-[11px] font-bold py-2.5 rounded-xl transition active:scale-95">ロック<br><span class="text-[9px] text-gray-400">8ビート・ジャンジャン</span></button>
-                <button onclick="applyReadyPattern('朝のうた','C F F G',8,1,100)" class="bg-gray-900 border border-mvGreen/60 text-white text-[11px] font-bold py-2.5 rounded-xl transition active:scale-95">朝のうた<br><span class="text-[9px] text-gray-400">8ビート・ジャン</span></button>
-                <button onclick="applyReadyPattern('勝利16','C G F C',16,4,128)" class="bg-gray-900 border border-mvYellow/60 text-white text-[11px] font-bold py-2.5 rounded-xl transition active:scale-95">勝利16<br><span class="text-[9px] text-gray-400">16ビート・ジャンジャンジャンジャン</span></button>
-            </div>
-        </div>
-
         <!-- トランスポート -->
         <div class="bg-mvCard border border-gray-800/80 rounded-2xl p-4 shadow-xl glow-accent space-y-3">
             <div class="flex items-center justify-between">
@@ -1980,41 +1963,6 @@ function applyDrumPattern(kind, silent) {
     saveRhythmStore();
     renderRhythmGrid();
     if (!silent) alert(kind + 'ビートを入れました。「▶ ループ再生」で聴けます。');
-}
-function applyReadyPattern(name, progStr, drumKind, strumCount, bpm) {
-    if (typeof pushUndo === 'function') pushUndo();
-    const prog = progStr.split(' ');
-    freeChordSeq.length = 0;
-    prog.forEach(function(c) { freeChordSeq.push(c); });
-    if (typeof renderFreeChordSeq === 'function') renderFreeChordSeq();
-    if (typeof setBpm === 'function') setBpm(bpm);
-    if (typeof setSongStrumCount === 'function') setSongStrumCount(strumCount);
-    applyDrumPattern(drumKind, true);
-    const steps = currentStepsPerBar;
-    const at = function(pos) { return Math.round(pos / 16 * steps) % steps; };
-    for (let b = 0; b < totalBars; b++) {
-        const chord = prog[b % prog.length];
-        const tones = chordDefinitions[chord] || ['C4', 'E4', 'G4'];
-        const nextChord = prog[(b + 1) % prog.length];
-        const nextRoot = (chordDefinitions[nextChord] || ['C3'])[0];
-        const d = new Array(steps).fill(null);
-        for (let i = 0; i < steps; i++) {
-            for (let k = 0; k < RHYTHM_PARTS.length; k++) {
-                if (rhythmArr(RHYTHM_PARTS[k][0])[i]) { d[i] = { note: RHYTHM_PARTS[k][0], duration: 0.15, velocity: 0.95 }; break; }
-            }
-        }
-        tracksData['drums'][b] = d;
-        tracksData['bass'][b] = buildBassBar(tones[0], nextRoot, true, b);
-        const e = new Array(steps).fill(null);
-        [0, 4, 8, 12].forEach(function(pos) { e[at(pos)] = { note: chord, duration: currentNoteDuration, velocity: 0.9 }; });
-        tracksData['electric'][b] = e;
-        const p = new Array(steps).fill(null);
-        const high = tones.map(function(t) { return t.replace(/3$/, '4'); });
-        [0, 4, 8, 12].forEach(function(pos, i) { p[at(pos)] = { note: high[i % high.length], duration: currentNoteDuration, velocity: 0.85 }; });
-        tracksData['piano'][b] = p;
-    }
-    if (typeof renderStepGrid === 'function') renderStepGrid();
-    alert('🎁「' + name + '」を入れました。\n「38小節再生」を押してください。\n戻したいときは「一つ前に戻す」です。');
 }
 function clearRhythmDraft() {
     RHYTHM_PARTS.forEach(function(p) { rhythmArr(p[0]).fill(false); });
