@@ -540,6 +540,7 @@
 <button onclick="tapFreeMelAll('B3')" class="bg-gray-900 border border-gray-700 text-white py-3 rounded-lg flex flex-col items-center justify-center transition active:scale-95"><span class="text-[9px] text-gray-400">B3</span><span class="text-xs font-bold">シ</span></button>
 <button onclick="tapFreeMelAll('C4')" class="bg-gray-900 border border-gray-700 text-white py-3 rounded-lg flex flex-col items-center justify-center transition active:scale-95"><span class="text-[9px] text-gray-400">C4</span><span class="text-xs font-bold">ド↑</span></button>
 </div>
+<div class="grid grid-cols-2 gap-1.5"><button onclick="pushFreeMelRest()" class="bg-gray-900 border border-mvCyan text-mvCyan text-[12px] font-bold py-2.5 rounded-lg transition active:scale-95">𝄽 休み・空白（1つ進む）</button><button onclick="toggleFreeMelCut()" class="bg-gray-900 border border-mvPink text-mvPink text-[12px] font-bold py-2.5 rounded-lg transition active:scale-95">✂ 切る（選んだ音を短く）</button></div>
 <div id="freeMelAllSeq" class="text-[11px] text-mvCyan font-bold px-1">メロディ: （まだありません）</div>
 <div id="freeMelAllChips" class="flex flex-wrap gap-1 px-1"></div>
 <p class="text-[9px] text-gray-500 px-1">音をタップで選択 → 移動・削除・コピー・貼り付けができます</p>
@@ -4653,7 +4654,7 @@ function selectFreeMelNote(i) {
 freeMelSelIdx = i;
 getAudioContext();
 const s = freeMelAllSeq();
-if (s[i]) playSoundWithExpression(freeMelAllTrack(), { note: s[i], duration: currentNoteDuration, velocity: freeMelVolVal, style: 'single'});
+if (s[i] && s[i] !== 'REST') playSoundWithExpression(freeMelAllTrack(), { note: freeMelNoteName(s[i]), duration: freeMelDuration(s[i]), velocity: freeMelVolVal, style: 'single'});
 renderFreeMelAll();
 }
 function moveFreeMelSel(dir) {
@@ -4675,7 +4676,7 @@ function copyFreeMelSel() {
 const s = freeMelAllSeq();
 if (freeMelSelIdx < 0 || !s[freeMelSelIdx]) { alert('先に音をタップして選択してください'); return; }
 freeMelClip = [s[freeMelSelIdx]];
-alert(s[freeMelSelIdx] + ' をコピーしました。貼り付けで選択の後に入ります。');
+alert(freeMelLabel(s[freeMelSelIdx]) + ' をコピーしました。貼り付けで選択の後に入ります。');
 }
 function copyFreeMelWhole() {
 const s = freeMelAllSeq();
@@ -4697,14 +4698,41 @@ try { const _fm = JSON.parse(localStorage.getItem('BANDLAND_FREE_MEL_ALL_V1') ||
 function saveFreeMelAll() { try { localStorage.setItem('BANDLAND_FREE_MEL_ALL_V1', JSON.stringify(freeMelAll));} catch (e) {}}
 function freeMelAllTrack() { return FREE_MEL_DRUM.includes(activeTrack) ? 'piano' : activeTrack; }
 function freeMelAllSeq() { const t = freeMelAllTrack(); if (!Array.isArray(freeMelAll[t])) freeMelAll[t] = []; return freeMelAll[t]; }
+function freeMelIsCut(n) { return typeof n === 'string' && n.slice(-1) === '!'; }
+function freeMelNoteName(n) { return freeMelIsCut(n) ? n.slice(0, -1) : n; }
+function freeMelDuration(n) { return freeMelIsCut(n) ? 0.09 : currentNoteDuration; }
+function freeMelLabel(n) { return n === 'REST' ? '休み' : (freeMelIsCut(n) ? freeMelNoteName(n) + '✂' : n); }
+function toggleFreeMelCut() {
+const s = freeMelAllSeq();
+let i = freeMelSelIdx;
+if (i < 0 || i >= s.length || s[i] === 'REST') {
+i = -1;
+for (let k = s.length - 1; k >= 0; k--) { if (s[k] !== 'REST') { i = k; break; } }
+}
+if (i < 0) { alert('先に音を押してください'); return; }
+s[i] = freeMelIsCut(s[i]) ? freeMelNoteName(s[i]) : s[i] + '!';
+freeMelSelIdx = i;
+saveFreeMelAll();
+renderFreeMelAll();
+getAudioContext();
+playSoundWithExpression(freeMelAllTrack(), { note: freeMelNoteName(s[i]), duration: freeMelDuration(s[i]), velocity: freeMelVolVal, style: 'single'});
+}
+function pushFreeMelRest() {
+const s = freeMelAllSeq();
+if (s.length >= 128) { alert('最大128音までです'); return; }
+s.push('REST');
+freeMelSelIdx = s.length - 1;
+saveFreeMelAll();
+renderFreeMelAll();
+}
 function renderFreeMelAll() {
 const t = freeMelAllTrack();
 const nm = document.getElementById('freeMelAllName');
 if (nm) nm.textContent = (typeof trackNamesMap !== 'undefined' && trackNamesMap[t]) ? trackNamesMap[t] : t;
 const el = document.getElementById('freeMelAllSeq');
-if (el) { const s = freeMelAllSeq(); el.textContent = 'メロディ（' + s.length + '音）: ' + (s.length? s.join(' '): '（まだありません）'); }
+if (el) { const s = freeMelAllSeq(); el.textContent = 'メロディ（' + s.length + '音）: ' + (s.length? s.map(freeMelLabel).join(' '): '（まだありません）'); }
 const ch = document.getElementById('freeMelAllChips');
-if (ch) { const s2 = freeMelAllSeq(); ch.innerHTML = s2.map(function(n, i) { return '<button onclick="selectFreeMelNote(' + i + ')" class="' + (i === freeMelSelIdx ? 'bg-mvPink text-white' : 'bg-gray-900 border border-gray-700 text-mvCyan') + ' text-[11px] font-bold px-2 py-1 rounded-lg transition active:scale-95">' + n + '</button>'; }).join(''); }
+if (ch) { const s2 = freeMelAllSeq(); ch.innerHTML = s2.map(function(n, i) { return '<button onclick="selectFreeMelNote(' + i + ')" class="' + (i === freeMelSelIdx ? 'bg-mvPink text-white' : (n === 'REST' ? 'bg-gray-900 border border-mvCyan text-mvCyan' : 'bg-gray-900 border border-gray-700 text-mvCyan')) + ' text-[11px] font-bold px-2 py-1 rounded-lg transition active:scale-95">' + freeMelLabel(n) + '</button>'; }).join(''); }
 }
 function tapFreeMelAll(noteName) {
 getAudioContext();
@@ -4713,6 +4741,7 @@ playSoundWithExpression(t, { note: noteName, duration: currentNoteDuration, velo
 const s = freeMelAllSeq();
 if (s.length >= 128) { alert('最大128音までです'); return;}
 s.push(noteName);
+freeMelSelIdx = s.length - 1;
 saveFreeMelAll();
 renderFreeMelAll();
 }
@@ -4747,9 +4776,9 @@ const t = freeMelAllTrack();
 const stepMs = (60 / currentBpm) / 2 * 1000 / (freeMelSpeedVal || 1);
 const tick = function() {
 const n = s[freeMelAllIdx % s.length];
-playSoundWithExpression(t, { note: n, duration: currentNoteDuration, velocity: freeMelVolVal, style: 'single'});
+if (n !== 'REST') playSoundWithExpression(t, { note: freeMelNoteName(n), duration: freeMelDuration(n), velocity: freeMelVolVal, style: 'single'});
 const el = document.getElementById('freeMelAllSeq');
-if (el) el.textContent = '▶ 再生中: ' + s.map(function(c, i) { return (i === (freeMelAllIdx % s.length))? '': c;}).join(' ');
+if (el) el.textContent = '▶ 再生中: ' + s.map(function(c, i) { return (i === (freeMelAllIdx % s.length))? '': freeMelLabel(c);}).join(' ');
 freeMelAllIdx++;
 };
 tick();
@@ -4772,7 +4801,7 @@ let pos = 0;
 for (let b = startBar - 1; b < totalBars; b++) {
 for (let st = (b === startBar - 1 ? startStep : 0); st < currentStepsPerBar; st++) {
 if (pos < s.length) {
-tracksData[t][b][st] = { note: s[pos], duration: currentNoteDuration, velocity: currentParams.velocity, style: 'single'};
+tracksData[t][b][st] = (s[pos] === 'REST') ? null : { note: freeMelNoteName(s[pos]), duration: freeMelDuration(s[pos]), velocity: currentParams.velocity, style: 'single'};
 pos++;
 }
 }
